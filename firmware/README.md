@@ -1,0 +1,218 @@
+# HeatLatch firmware
+
+Thermostat firmware for the [HeatLatch board](../hardware/README.md) (ESP-12F, 2 relays, DS18B20, no display), built
+with PlatformIO and the Arduino core for the ESP8266. It reads the water temperature from a DS18B20 and runs **two
+independent controls**: **relay 1 cools** and **relay 2 heats**, each with its own on/off temperatures. The state is
+shown on the serial console and in the browser, and the settings are changed in the browser, on the serial console or
+with the board's button.
+
+Optionally, the same firmware brings the dashboard and the settings to the [ThingFace](https://thingface.com) cloud,
+so the thermostat can be watched and adjusted from outside the local network: see [CLOUD.md](CLOUD.md).
+
+## Wiring
+
+The full pinout, including the boot pins, is in [`../hardware/firmware_pinout.md`](../hardware/firmware_pinout.md).
+
+| Part | Connector | GPIO | In the firmware |
+|---|---|---|---|
+| DS18B20 | J3 (1 = GND, 2 = DQ, 3 = 3.3 V) | 5 | 4.7 kΩ pull-up on the board |
+| Relay 1 | J4 (NO/COM/NC) | 13 | **cool**; turns on with a **high** level (`RELAY_ACTIVE_LOW = false`) |
+| Relay 2 | J5 (NO/COM/NC) | 12 | **heat**; same |
+| FLASH button | SW2 | 0 | adjustment and the Wi-Fi portal |
+| ESP-12F blue LED | — | 2 | Wi-Fi status |
+
+The board also has two dry-contact inputs (J6, GPIO14 and GPIO16). This firmware does not use them.
+
+## How it works
+
+Each relay has its own control, configured separately:
+
+| Field | Cool (relay 1) | Heat (relay 2) |
+|---|---|---|
+| **enabled** | when disabled, the relay stays off | same |
+| **turns on at / turns off at** (°C) | on with the water at `>= on`, off at `<= off`; needs **on > off** | on at `<= on`, off at `>= off`; needs **on < off** |
+| **minimum off time** (s) | time off before it may turn on again (protects a compressor or a pump), 0 to 3600 | same |
+| **turn on if the sensor fails** | with no sensor reading, turn on (ticked) or off | same; both ticked is rejected |
+| factory default | **disabled**, on at 28.0, off at 27.0, 60 s | **disabled**, on at 24.0, off at 25.0, 10 s |
+
+- Between the two temperatures the relay stays as it is (hysteresis). Each pair: from 0 to 100 °C, 0.2 to 10 °C apart.
+- **The two are never on together:** heating must turn off no higher than the temperature where cooling turns off
+  (`heat.off_at <= cool.off_at`); a configuration that breaks this is rejected, and in the code a relay that is on
+  also locks the other one out. The rule holds even with one of them disabled, so that enabling it later cannot create
+  a conflict.
+- **Turning off is immediate; turning on again respects the minimum off time**, counted from that relay's last
+  turn-off and also from boot (after a short power cut, the compressor does not restart right away).
+- **Sensor missing** (-127) or the power-on reading (85.0) three times in a row: the temperature is reported as a
+  fault and each relay goes right away to its "turn on if the sensor fails" setting (from the factory, both turn off).
+- The state of each relay is `disabled`, `on`, `off` or `waiting` (it wants to turn on, but the minimum off time or the
+  other relay holds it).
+- **Changing the settings:** in the browser (`/config`, below), on the serial console or with the button. Everything
+  goes to flash 5 s after the last change and is restored at the next boot.
+
+### Serial console (115200 baud)
+
+`status`, `config`, `wifi`, `portal`, `cloud`, `help` and, for each control:
+
+```
+cool|heat on <C> | off <C> | enabled yes|no | minoff <s> | fail on|off
+```
+
+For example `cool on 28` or `heat enabled yes`. An invalid value is rejected and the console says why.
+
+The console prints the state every 5 s and at every change, on a single line:
+
+```
+temperature=26.44 cool=off[28.0>27.0] heat=disabled[24.0<25.0] wifi=MyNetwork ip=192.168.1.50 rssi=-61 heap=42072 up=1825s
+```
+
+At boot it prints `reset reason: ...` (`Power On`, `External System` = the RESET button or the end of flashing,
+`Hardware Watchdog`, `Software Watchdog`, `Exception`). After an exception or a watchdog reset, the state also carries
+`reset_detail` (`exccause=.. epc1=0x.. excvaddr=0x..`): `epc1` can be decoded with `addr2line` and the `firmware.elf`
+of the same build.
+
+### FLASH button
+
+On release:
+
+- short press: the four temperatures go up by 0.5 °C;
+- long press (≥ 0.8 s): the four go down by 0.5 °C;
+- held for **5 s** (the blue LED lights up): opens the Wi-Fi portal, without touching the temperatures.
+
+## Wi-Fi and the portal (WiFiManager)
+
+- The network is kept in the ESP's flash. With no saved network the board opens the **portal** right away; with a
+  saved network that stays unreachable for **90 s**, it opens the portal for **3 min** and then tries the network again
+  (and so on). The portal can also be opened from the browser (`/config` → **Change Wi-Fi network**), with the
+  `portal` serial command or by holding FLASH for 5 s.
+- In the portal: connect a phone to the network **`heatlatch`**, password **`heatlatch`**. The setup page opens by
+  itself (or at `http://192.168.4.1/`). Pick your network (2.4 GHz only), type its password and save. While a phone is
+  connected to it, the portal does not close on the timeout.
+- The thermostat keeps controlling the relays with the portal open, pausing only for a few seconds while it tests the
+  chosen network.
+- **Blue LED:** fast blink = portal open; slow blink = searching for the network; off = connected; solid while FLASH is
+  held = release to open the portal.
+- `src/secrets.h` (not in git, template in [`src/secrets.h.example`](src/secrets.h.example)) is **optional**: if it
+  exists, its network is used only at the first boot, while the flash has no saved network.
+
+The network name and the portal password are the constants `NETWORK_NAME` and `PORTAL_PASSWORD` in
+[`src/main.cpp`](src/main.cpp). Change the password if the board is installed where others could reach its portal.
+
+## HTTP
+
+On the network the board answers as **`heatlatch`** (`http://heatlatch.local/` through mDNS, or the DHCP address the
+serial console prints), **with no password**: anyone on the local network can see the state and change the settings.
+Keep it on a network you trust.
+
+| Route | Response |
+|---|---|
+| `GET /` | the **dashboard**: the temperature with a sentence about what is happening and the settings icon; the ruler with the heating band (orange) and the cooling band (blue), the temperature marked on it and the sensor's state; one card per ENABLED relay (state, temperatures and a note such as "Turns on in 7 s"); and the information card (Wi-Fi, the IP, uptime, the last reset and free memory). Reloads every 5 s |
+| `GET /config` | the **settings** page: the fields of both controls, with the same validation as the serial console, and the **Change Wi-Fi network** button. It does not reload by itself, so as not to wipe what is being typed. A successful save goes back to the dashboard; a rejection stays here, with the reason |
+| `POST /settings` | both controls at once: `c_enabled`, `c_on`, `c_off`, `c_min_off`, `c_fail` (cool) and `h_*` (heat); an unticked checkbox is not sent; a decimal comma is accepted. Redirects to `/` when saved, or to `/config?r=<code>` with the reason |
+| `POST /portal` | opens the Wi-Fi portal for 3 min. With the board on the network, the portal shows up **at the same address** (reload the page in a few seconds) and also on the `heatlatch` network |
+| `GET /state` | the state as JSON (below) |
+
+While the portal is open, port 80 belongs to it: the thermostat's pages are back when it closes.
+
+### `GET /state`
+
+```json
+{
+  "temperature": 26.44,
+  "sensor": "ok",
+  "cool": {"enabled": true, "on_at": 28.0, "off_at": 27.0, "min_off_s": 60, "on_if_sensor_fails": false,
+           "state": "off", "relay": false, "wait_s": 0},
+  "heat": {"enabled": false, "on_at": 24.0, "off_at": 25.0, "min_off_s": 10, "on_if_sensor_fails": false,
+           "state": "disabled", "relay": false, "wait_s": 0},
+  "wifi_rssi": -61,
+  "ip": "192.168.1.50",
+  "uptime_s": 3600,
+  "reset_reason": "Power On",
+  "reset_detail": "",
+  "heap": 42072
+}
+```
+
+- With no valid reading, `temperature` is `null` and `sensor` is `"reading"` (at boot) or `"fault"`.
+- `state` is `disabled`, `on`, `off` or `waiting`; `relay` is what is on the pin.
+- `wait_s`: seconds until the minimum off time allows the relay to turn on again (since its last turn-off or the
+  boot); 0 with the relay on or the time already served.
+
+Rejection codes (`/config?r=` and the cloud reply): `cool_range`, `cool_order`, `heat_range`, `heat_order`, `min_off`,
+`overlap`, `both_on_fault`, `number` (some field is not a number) and, from the cloud only, `invalid` (the request is
+not the expected object).
+
+## Language
+
+The pages are in **English** and **Portuguese**:
+
+- the page served from the cloud follows the language of the ThingFace account of whoever opened it
+  (`dev.user.locale`), and the browser's language when the account has none;
+- the pages served by the board follow the language of the board's **owner** account in ThingFace, which the cloud
+  sends to the board and the board keeps in flash; a board that has never had an owner (or a build without the cloud)
+  follows the browser's `Accept-Language`.
+
+Anything other than Portuguese is shown in English. The serial console is always in English. The texts live next to
+the code that uses them: the `TR(english, portuguese)` macro in [`src/main.cpp`](src/main.cpp) and the `TEXT` table in
+[`web/index.html`](web/index.html). **A change to the interface goes in both pages.**
+
+The pages use a dark or a light theme (the local pages follow the system's; the cloud page follows the one chosen in
+ThingFace) and the system font, so they work with no internet, including in the portal. In the firmware, the CSS and
+the fixed texts stay in flash (`PROGMEM`/`PSTR`) and each page is sent in chunks (the `Page` class in `main.cpp`): the
+ESP8266 does not have the RAM to build a whole page at once.
+
+## Build, flash and test
+
+```sh
+python -m pip install --user platformio      # once
+python -m platformio run                     # build
+python -m platformio device monitor --port <port>
+```
+
+Flashing goes through **J2** on the board (1 = GND, 2 = RXD, 3 = TXD) with a **3.3 V** USB-serial adapter: the
+adapter's TX to RXD, RX to TXD, GND to GND. The board is powered through J1 (5 V). J2 has no DTR/RTS, so:
+
+1. hold **FLASH**, press and release **RESET**, release FLASH (flash mode);
+2. `python -m platformio run -t upload --upload-port <port>`;
+3. press **RESET** at the end to run the new firmware.
+
+To avoid depending on the timing between entering flash mode and running the command, `esptool` can be left waiting
+for the board:
+
+```sh
+~/.platformio/penv/Scripts/python.exe ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp8266 --port <port> \
+  --baud 460800 --before no_reset --after no_reset --connect-attempts 0 \
+  write_flash --flash_size 4MB 0x0 .pio/build/heatlatch/firmware.bin
+```
+
+With `--erase-all` before the `0x0`, the whole flash is erased: the saved network and settings are gone (the board is
+back to the factory defaults, both controls disabled, and joins the Wi-Fi through `secrets.h` or the portal).
+
+Any FTDI, CH340 or CP2102 adapter works. Old or cloned **PL2303HXA** adapters show up on Windows, but recent Prolific
+drivers refuse to open the port.
+
+### Tests on a PC
+
+The relay decision, the validation of the settings, the button and the language choice are in `src/control.h`,
+`src/settings.h`, `src/cloud_schedule.h` and `src/i18n.h`, free of Arduino, and are tested on a PC with any C++17
+compiler; the cloud page has its own test, with Node.js:
+
+```sh
+cd tests
+c++ -std=c++17 -I../src control_test.cpp -o control_test && ./control_test
+c++ -std=c++17 -I../src settings_test.cpp -o settings_test && ./settings_test
+node page_test.mjs
+```
+
+## Source layout
+
+| File | What it holds |
+|---|---|
+| `src/main.cpp` | pins, sensor, relays, button, Wi-Fi and portal, the local pages, the serial console |
+| `src/control.h` | the decision logic: hysteresis, validation, the interlock, the minimum off time |
+| `src/settings.h` | the settings fields (form and cloud JSON) → a candidate configuration |
+| `src/i18n.h` | the language choice |
+| `src/cloud.cpp`, `src/cloud.h` | the ThingFace cloud: state messages, settings requests, records, OTA |
+| `src/cloud_schedule.h` | when the state is sent to the cloud |
+| `web/index.html` | the page served from the cloud |
+| `cloud_pio.py` | the build step that packs the ThingFace library (the `heatlatch-cloud` env) |
+| `tests/` | the tests that run on a PC |

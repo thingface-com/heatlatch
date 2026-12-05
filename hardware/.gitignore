@@ -1,0 +1,13 @@
+# SKiDL and KiCad outputs that are regenerated
+*.erc
+*.log
+*_sklib.py
+erc.rpt
+drc.rpt
+*.kicad_prl
+fp-info-cache
+*-backups/
+__pycache__/
+*.dsn
+*.ses
+*.rules

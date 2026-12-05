@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "heatlatch") (type "KiCad") (uri "${KIPRJMOD}/heatlatch.pretty") (options "") (descr "Project footprints (wire jumpers)"))
+)

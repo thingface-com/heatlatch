@@ -1,0 +1,17 @@
+; Copy to platformio_local.ini (not in git) and adjust for your machine and your ThingFace product.
+; The heatlatch-cloud env packs the ThingFace library from this SDK checkout (tools/pack_arduino.py).
+[env:heatlatch-cloud]
+custom_thingface_sdk = /path/to/thingface-sdk
+; or an already packed library (the ThingFace folder), instead of packing from the SDK:
+;custom_thingface_lib = /path/to/ThingFace
+; your product in the ThingFace portal: its project key and its firmware PUBLIC key (64 hex digits,
+; Product > Firmware > Firmware key). Without the firmware key the firmware is built with no OTA.
+;custom_thingface_project_key = pk_...
+;custom_thingface_fw_key = 0123...(64 hex digits)
+; a test endpoint and its roots (PEM); without both, the service's endpoint:
+;custom_thingface_endpoint = gateway.example.test:443
+;custom_thingface_roots = /path/to/test-roots.pem
+; extra flags for this machine only:
+;custom_cloud_flags = -D SOME_FLAG
+;upload_port = COM5
+;monitor_port = COM5

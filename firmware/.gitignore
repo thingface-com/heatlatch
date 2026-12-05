@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+__pycache__/
+# this machine's paths, product keys and Wi-Fi credentials
+platformio_local.ini
+src/secrets.h
+# test binaries
+tests/*_test
+tests/*.exe
+tests/*.pdb

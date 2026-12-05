@@ -1,0 +1,45 @@
+# HeatLatch
+
+An open thermostat for water: an ESP8266 board with a DS18B20 temperature sensor and two relays, one that **cools**
+and one that **heats**, each with its own on/off temperatures. It is configured from a browser, on the local network
+or, optionally, from anywhere through the [ThingFace](https://thingface.com) cloud.
+
+- Two independent controls with hysteresis, a minimum off time (to protect a compressor or a pump) and an interlock:
+  the two relays are never on together.
+- A defined behaviour when the sensor fails, per relay.
+- A dashboard and a settings page served by the board itself, in English and Portuguese, with no internet needed.
+- Wi-Fi setup from a phone through a captive portal.
+- Optional ThingFace cloud: the same dashboard from outside the network, a chart of the last hour, firmware updates
+  over the air.
+- A single-sided board made to be fabricated at home, and a 3D-printable enclosure.
+
+## What is in this repository
+
+| Folder | Contents |
+|---|---|
+| [`firmware/`](firmware/README.md) | the firmware (PlatformIO, Arduino core for the ESP8266), the page served from the cloud and the tests. The cloud part is described in [`firmware/CLOUD.md`](firmware/CLOUD.md) |
+| [`hardware/`](hardware/README.md) | the board (KiCad), the fabrication files and the 3D-printable enclosure |
+
+## Quick start
+
+1. Build the board: [`hardware/README.md`](hardware/README.md).
+2. Build and flash the firmware: [`firmware/README.md`](firmware/README.md).
+
+   ```sh
+   cd firmware
+   python -m platformio run
+   python -m platformio run -t upload --upload-port <port>
+   ```
+
+3. Connect a phone to the `heatlatch` Wi-Fi network (password `heatlatch`), pick your network, and open
+   `http://heatlatch.local/` to enable and adjust the two controls.
+
+## Safety
+
+The relays on this board can switch mains voltage. Mains wiring can kill and can start fires: if you are not qualified
+to work on it, have someone who is do it. Use this project at your own risk: it comes with no warranty (see the
+license), and a thermostat that fails must not be the only thing standing between your installation and damage.
+
+## License
+
+[MIT](LICENSE).

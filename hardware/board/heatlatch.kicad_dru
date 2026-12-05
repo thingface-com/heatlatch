@@ -1,0 +1,6 @@
+(version 1)
+# 6 mm clearance between mains (relay contacts) and low voltage.
+# Exception: whatever touches the relay body (coil to COM is the relay's own insulation).
+(rule "mains_clearance"
+  (constraint clearance (min 6mm))
+  (condition "A.NetClass == 'Mains' && B.NetClass != 'Mains' && !A.intersectsCourtyard('K*') && !B.intersectsCourtyard('K*')"))
