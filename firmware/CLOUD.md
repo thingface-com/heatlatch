@@ -199,7 +199,7 @@ The page and the firmware have to speak the same protocol. When a new page needs
 ## Updates over the cloud (OTA)
 
 - `DevUIOta` is compiled in when the build has the product's firmware public key (`custom_thingface_fw_key`).
-- While a release downloads, for about a minute, the board does not serve its local pages (`/`, `/config`, `/state`):
+- While a release downloads, for about a minute, and the cloud is online, the board does not serve its local pages (`/`, `/config`, `/state`):
   serving them during the download could freeze the board until its watchdog reset it.
 - An offer is accepted at any time (downloading does not touch the relays); the restart waits for both relays to be
   off, for up to 2 hours (after that it restarts anyway). The boot already protects the compressor: the minimum off
@@ -209,18 +209,7 @@ The page and the firmware have to speak the same protocol. When a new page needs
   working, otherwise only the cable fixes it (see "ESP8266" in the SDK's OTA documentation). A board that has never had
   an OTA-capable firmware gets its first one over the cable. After flashing over the cable, press RESET without FLASH
   (the updater refuses a board that was left in flash mode).
-- **Publishing a release:** raise `custom_heatlatch_version`, build, keep the `.bin` and the `.elf` of the release (the
-  `.elf` decodes the `epc1` of an exception with `addr2line`), then:
-
-  ```sh
-  python -B <sdk>/tools/devui.py firmware publish <firmware.bin> --chip esp8266 --version <X.Y.Z> ...
-  python -B <sdk>/tools/devui.py firmware flash-pack --release <N> --part app:0x0 ...   # the package for flashing over the cable
-  python -B <sdk>/tools/devui.py firmware rollout --release <N> --device <pilot device id> ...
-  python -B <sdk>/tools/devui.py firmware rollout --release <N> --product ...
-  ```
-
-  On the ESP8266 a release goes to a pilot board first and to the whole product afterwards. See the SDK's CLI
-  documentation for the remaining options.
+- **Publishing a release:** step by step, from the bench to the community, in [RELEASING.md](RELEASING.md).
 
 ## Memory and timing
 
@@ -236,6 +225,15 @@ With **0.4.1 and SDK 1.30.0**, the page embedded and no OTA (a build with OTA ha
 | from the restart to the cloud, with the network saved | about 5 s |
 | longest `loop()` interval, the connection included | 786 ms |
 | a local page (10 to 13 KB), with the cloud online | 0.1 to 0.3 s |
+
+With **0.5.0** (OTA on, the page in the cloud), on the bench and on a board with a sensor:
+
+| What | Measured |
+|---|---|
+| free heap, online | 15 to 16.5 KB (on the bench, 16.1 to 16.5 KB, with the largest block 15.8 to 16.2 KB) |
+| an update over the cloud, from the offer to the new version running | 75 to 85 s |
+| a wrong Wi-Fi password over the cable, until the board is back on its network | 27 s |
+| bad readings of the DS18B20 | none in 71 min (one reading every 0.8 s) |
 
 With **SDK 1.13.0 or earlier**, not measured again since:
 

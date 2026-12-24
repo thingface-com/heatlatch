@@ -18,10 +18,26 @@ or, optionally, from anywhere through the [ThingFace](https://thingface.com) clo
 
 | Folder | Contents |
 |---|---|
-| [`firmware/`](firmware/README.md) | the firmware (PlatformIO, Arduino core for the ESP8266), the page served from the cloud and the tests. The cloud part is described in [`firmware/CLOUD.md`](firmware/CLOUD.md) |
+| [`firmware/`](firmware/README.md) | the firmware (PlatformIO, Arduino core for the ESP8266), the page served from the cloud and the tests. The cloud part is described in [`firmware/CLOUD.md`](firmware/CLOUD.md), and how a version is released in [`firmware/RELEASING.md`](firmware/RELEASING.md) |
 | [`hardware/`](hardware/README.md) | the board (KiCad), the fabrication files and the 3D-printable enclosure |
 
+## Install from the browser
+
+With a board at hand and a USB-serial adapter, there is nothing to build: open
+[HeatLatch in the ThingFace community](https://app.thingface.com/comunidade/n6yuk2pdbv5yu6iqhvlhrvfavi) in Chrome or
+Edge on a computer, sign in and press **Install**. It erases the board, flashes the cloud version, asks for the Wi-Fi and
+pairs the board with your account.
+
+The HeatLatch board has no automatic reset (its J2 has only GND, RX and TX;
+[wiring](firmware/README.md#build-flash-and-test)), so two steps are by hand:
+
+1. before connecting, enter flash mode: hold **FLASH**, press and release **RESET**, release FLASH;
+2. when the page says that the firmware was flashed, press **RESET** alone, so that the board starts and the page can ask
+   for the Wi-Fi. If it says that the board did not answer, press RESET and then **Try again**.
+
 ## Quick start
+
+To build it yourself:
 
 1. Build the board: [`hardware/README.md`](hardware/README.md).
 2. Build and flash the firmware: [`firmware/README.md`](firmware/README.md).
