@@ -33,10 +33,13 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open);
 // Stops the SDK before the Wi-Fi portal opens (the portal may block ~20 s while it tests a network
 // and needs the memory); cloud_update starts it again afterwards.
 void cloud_pause(const char* reason);
+// A firmware update is being downloaded: the board does not serve its local pages meanwhile (main.cpp).
+bool cloud_downloading();
 // the "cloud" serial command
 void cloud_print();
 #else
 inline void cloud_update(uint32_t, bool, bool) {}
 inline void cloud_pause(const char*) {}
+inline bool cloud_downloading() { return false; }
 void cloud_print();  // says the cloud is not in this build (cloud.cpp)
 #endif

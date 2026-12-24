@@ -290,6 +290,10 @@ static void ota_begin() {
 #endif
 }
 
+bool cloud_downloading() {
+    return ota_on && active && DevUIOta.state() == DEVUI_OTA_DOWNLOADING;
+}
+
 static void begin(uint32_t now) {
     tried = true;
     tried_at = now;

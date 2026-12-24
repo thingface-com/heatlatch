@@ -1376,6 +1376,10 @@ void loop() {
         portal_start("browser");
     }
     led_update(now);
+    // No local pages while an update downloads (about a minute): the web server's wait for a client, mixed with the
+    // download being written to flash, froze the loop until the hardware watchdog reset the board (2 of 5 updates with
+    // the pages being polled, none of 8 without; none of 5 polled ones since). The relays keep being controlled.
+    if (!portal_open) server_run(!cloud_downloading());
     if (server_running) server.handleClient();
     if (mdns_started) MDNS.update();
     cloud_update(now, wifi_connected, portal_open);  // after the relays, at the end of the step

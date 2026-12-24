@@ -188,6 +188,8 @@ The page and the firmware have to speak the same protocol. When a new page needs
 ## Updates over the cloud (OTA)
 
 - `DevUIOta` is compiled in when the build has the product's firmware public key (`custom_thingface_fw_key`).
+- While a release downloads, for about a minute, the board does not serve its local pages (`/`, `/config`, `/state`):
+  serving them during the download could freeze the board until its watchdog reset it.
 - An offer is accepted at any time (downloading does not touch the relays); the restart waits for both relays to be
   off, for up to 2 hours (after that it restarts anyway). The boot already protects the compressor: the minimum off
   time counts from boot. A change of the settings still waiting to be saved is saved before the restart. The `cloud`

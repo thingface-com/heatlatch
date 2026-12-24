@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- **The board no longer resets during an update when its local pages are being used.** The local pages are off while a new
+  version downloads, for about a minute. The relays, the serial console and the cloud page keep working.
+
 ## 0.4.2
 
 - **A change made just before an update restarts the board is no longer lost.** Changes go to flash 5 s after the last one,
