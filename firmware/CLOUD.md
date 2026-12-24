@@ -55,8 +55,13 @@ The board writes one record every 5 minutes while the cloud is online:
 {"value": 27.38, "time": {"$date": "2026-01-15T19:20:00Z"}, "heating": false, "cooling": true}
 ```
 
-- Create a table named **`temperature`** in your product's database, with the fields `value` (number), `time` (date),
-  `heating` and `cooling` (booleans), writable by the device (see the ThingFace SDK's database documentation).
+- Your product has to declare the **`temperature`** table: [`tables.json`](tables.json) has it. The push replaces the
+  whole list, and a table left out is removed with its records: if the product already has other tables, start from
+  `tables get` and add this one.
+
+  ```sh
+  python -B <sdk>/tools/devui.py tables push tables.json --project-key <pk_...> --key-file <path to your publishing key>
+  ```
 - With no sensor reading, no clock (the SDK sets it from the server's time on connecting) or no cloud, that record is
   skipped. The SDK's offline queue is not used, to save RAM.
 - The `cloud` serial command counts the records written and refused, and a refusal is printed on the console.
@@ -176,12 +181,17 @@ python -B <sdk>/tools/devui.py publish web --project-key <pk_...> --key-file <pa
   --version <custom_heatlatch_version>
 ```
 
+The page and the firmware have to speak the same protocol. When a new page needs a new firmware, publish it with
+`--min-firmware <X.Y.Z>`: the boards on an older firmware keep the page they had and get the new one as they update.
+(The option is in the `main` of the SDK, not in 1.30.0.)
+
 ## Updates over the cloud (OTA)
 
 - `DevUIOta` is compiled in when the build has the product's firmware public key (`custom_thingface_fw_key`).
 - An offer is accepted at any time (downloading does not touch the relays); the restart waits for both relays to be
   off, for up to 2 hours (after that it restarts anyway). The boot already protects the compressor: the minimum off
-  time counts from boot. The `cloud` serial command shows the version and the OTA phase.
+  time counts from boot. A change of the settings still waiting to be saved is saved before the restart. The `cloud`
+  serial command shows the version and the OTA phase.
 - **The ESP8266 does not roll back to the previous image by itself:** every release must keep the cloud and `DevUIOta`
   working, otherwise only the cable fixes it (see "ESP8266" in the SDK's OTA documentation). A board that has never had
   an OTA-capable firmware gets its first one over the cable. After flashing over the cable, press RESET without FLASH

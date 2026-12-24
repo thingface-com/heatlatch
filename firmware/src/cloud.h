@@ -16,6 +16,8 @@ uint32_t heatlatch_state_signature();
 const char* heatlatch_apply_settings(const char* json, size_t n);
 // some relay is on: the restart into a new release (OTA) waits
 bool heatlatch_relays_on();
+// writes to flash now a change of the settings that is still waiting to be saved: before that restart
+void heatlatch_save_pending();
 // the record for the product's "temperature" table, as JSON (value, time, heating, cooling); false
 // with no valid sensor reading or with the clock not set yet (the SDK sets it from the server's
 // time on connecting)

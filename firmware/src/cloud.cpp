@@ -266,15 +266,12 @@ static int ota_offer(void*, const devui_fw_offer_t* offer, uint32_t*) {
 }
 
 static int ota_ready(void*, uint32_t release) {
-    if (heatlatch_relays_on()) {
-        ota_restart_due = true;
-        ota_ready_at = millis();
-        Serial.printf_P(PSTR("ota: release %u verified; the restart waits for the relays to turn off\n"),
-                        (unsigned)release);
-        return DEVUI_OTA_RESTART_LATER;
-    }
-    Serial.printf_P(PSTR("ota: release %u verified; restarting\n"), (unsigned)release);
-    return DEVUI_OTA_RESTART_NOW;
+    // always from the loop (cloud_update), which saves a pending change of the settings first
+    ota_restart_due = true;
+    ota_ready_at = millis();
+    Serial.printf_P(PSTR("ota: release %u verified; %s\n"), (unsigned)release,
+                    heatlatch_relays_on() ? "the restart waits for the relays to turn off" : "restarting");
+    return DEVUI_OTA_RESTART_LATER;
 }
 
 static void ota_begin() {
@@ -346,6 +343,7 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open) {
 #endif
     // the restart into the release that on_ready put off: with the relays off, or past the limit
     if (ota_restart_due && (!heatlatch_relays_on() || millis() - ota_ready_at >= OTA_RESTART_MAX_MS)) {
+        heatlatch_save_pending();  // a change made in the last seconds is still only in memory
         Serial.println(F("ota: restarting into the new release"));
         if (DevUIOta.restartNow() != ESP_OK) ota_restart_due = false;
     }

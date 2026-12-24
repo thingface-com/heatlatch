@@ -1,0 +1,24 @@
+[
+  {
+    "device": {
+      "account": [],
+      "device": [
+        "read",
+        "insert"
+      ]
+    },
+    "fields": {
+      "heating": "boolean",
+      "time": "date",
+      "cooling": "boolean",
+      "value": "number"
+    },
+    "guest": {
+      "account": [],
+      "device": [
+        "read"
+      ]
+    },
+    "table": "temperature"
+  }
+]

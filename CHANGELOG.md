@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- **A change made just before an update restarts the board is no longer lost.** Changes go to flash 5 s after the last one,
+  and the restart into a new release did not wait for that.
+- `firmware/tables.json`: the declaration of the `temperature` table, ready for `devui tables push`.
+
 ## 0.4.1
 
 - **Temperatures from -50 to 120 °C** (they went from 0 to 100), from a freezer to a dryer. The configuration saved by an earlier version stays valid.

@@ -1129,6 +1129,10 @@ static void config_save() {
     config_dirty = false;
 }
 
+void heatlatch_save_pending() {
+    if (config_dirty) config_save();
+}
+
 static void config_changed() {
     config_dirty = true;
     config_changed_at = millis();
