@@ -81,6 +81,7 @@ int main() {
     // the numbers
     check(number(" 28,5 ", v) && v == 28.5f, "comma and spaces: 28,5");
     check(number("27.0", v) && v == 27.0f, "dot: 27.0");
+    check(number("-18,5", v) && v == -18.5f, "negative, with a comma: -18,5");
     check(!number("", v), "empty is rejected (toFloat would give 0)");
     check(!number("   ", v), "only spaces is rejected");
     check(!number("abc", v), "garbage is rejected");
@@ -128,6 +129,12 @@ int main() {
                 "\"h_enabled\":true,\"h_on\":\"24\",\"h_off\":\"25\",\"h_min_off\":\"10\",\"h_fail\":true}") ==
               "both_on_fault",
           "both turning on when the sensor fails: both_on_fault");
+    check(cloud("{\"c_enabled\":true,\"c_on\":\"-18\",\"c_off\":-20,\"c_min_off\":\"60\","
+                "\"h_on\":\"-25\",\"h_off\":\"-24\",\"h_min_off\":\"10\"}") == "ok",
+          "a freezer: temperatures below zero, as text or as a number");
+    check(cloud("{\"c_on\":\"-49\",\"c_off\":\"-51\",\"c_min_off\":\"60\","
+                "\"h_on\":\"-60\",\"h_off\":\"-59\",\"h_min_off\":\"10\"}") == "cool_range",
+          "below -50: cool_range");
     check(cloud("{\"c_enabled\":true,\"c_on\":\"26\",\"c_off\":\"27\",\"c_min_off\":\"60\","
                 "\"h_on\":\"24\",\"h_off\":\"25\",\"h_min_off\":\"10\"}") == "cool_order",
           "cool with on < off: cool_order");

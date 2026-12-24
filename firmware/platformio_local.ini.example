@@ -1,5 +1,6 @@
 ; Copy to platformio_local.ini (not in git) and adjust for your machine and your ThingFace product.
-; The heatlatch-cloud env packs the ThingFace library from this SDK checkout (tools/pack_arduino.py).
+; The heatlatch-cloud env packs the ThingFace library from this SDK checkout (tools/pack_arduino.py):
+; https://github.com/thingface-com/thingface-sdk, tag v1.30.0.
 [env:heatlatch-cloud]
 custom_thingface_sdk = /path/to/thingface-sdk
 ; or an already packed library (the ThingFace folder), instead of packing from the SDK:

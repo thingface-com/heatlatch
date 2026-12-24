@@ -8,8 +8,8 @@ and the button stay as they are. Without the `heatlatch-cloud` env, none of this
 ## How it works
 
 - **The page:** [`web/index.html`](web/index.html), a single page with the firmware's two screens (dashboard and
-  settings), the same CSS, the same texts and the same ruler, plus the chart of the last hour. It uses the cloud's
-  `devui.js` (`/_devui/v1.js`).
+  settings), plus the chart of the last hour. It uses the cloud's `devui.js` (`/_devui/v1.js`) and ThingFace's look
+  (see "The look").
 - **Where the page lives:** by default in the cloud (`custom_heatlatch_ui = cloud`): the page is published to the
   product with `devui publish` and the firmware carries no interface. With `custom_heatlatch_ui = firmware` the build
   embeds `web/` in the firmware (`devui_bundle.h`); a product that serves its interface from the cloud refuses a board
@@ -42,7 +42,10 @@ and the button stay as they are. Without the `heatlatch-cloud` env, none of this
 
 A send refused by the SDK (queue full, quota) goes again in 1 s or at `TX_READY`, always with the current state. A
 request from before a disconnection, or older than 10 s, gets no reply (the page has already reported a `TIMEOUT`). A
-read-only account does not get the Save button.
+read-only account sees the settings disabled, with a note, and does not get the Save button.
+
+On the settings page, a rejection marks the field it is about and moves the focus to it; `invalid`, an unknown code or
+no answer goes in the bar next to Save. The page does not check the rules by itself: the board decides.
 
 ## The `temperature` table
 
@@ -58,26 +61,52 @@ The board writes one record every 5 minutes while the cloud is online:
   skipped. The SDK's offline queue is not used, to save RAM.
 - The `cloud` serial command counts the records written and refused, and a refusal is printed on the console.
 - The cloud page draws the chart of the last hour from this table: the temperature of the last 60 minutes, the value at
-  each peak and valley, and the on/off temperatures of each enabled control as dashed lines. The local page has no
-  chart: the board only inserts into the table and keeps no history.
+  the pointer, the finger or the arrow keys, and the band of each enabled control between its on and off temperatures.
+  After the last reading, with the board disconnected or the sensor failing, the rest of the hour is shown as no data.
+  The local page has no chart: the board only inserts into the table and keeps no history.
 
-## The connection alert
+## The look
 
-The top of the cloud page shows an **alert**, in amber, only when something is not right; with the board answering
-through the cloud, there is nothing. The texts come from the `situation` function in the page's `<testable>` block,
-checked by `tests/page_test.mjs`:
+The page follows [ThingFace's appearance guide](https://github.com/thingface-com/thingface-sdk/blob/main/docs/en/aparencia.md):
 
-| State of `devui.js` | Alert | Summary, while there is no state from the board |
+- **The CSS comes from the cloud**, not from the firmware: three links in the `<head>` to
+  `/_devui/lib/thingface-ui@1/` (`thingface-fonts.css`, `thingface-tokens.css`, `thingface-ui.css`). `@1` is the newest
+  version 1, so an adjustment of a color arrives without publishing the page again.
+- **Those files exist only on a page served by the cloud.** With `custom_heatlatch_ui = firmware` the links still work:
+  the page travels inside the firmware, but it is the cloud that serves it. The board's own pages (`/`, `/config`) are
+  another interface, in `src/main.cpp`, and do not use the links. If the files fail to load, the page is plain, but it
+  can be read and used.
+- **Colors:** only the `--tf-*` variables; no color is written by hand (`tests/page_test.mjs` checks it). The page's own
+  CSS (`hl-*`) has only what `thingface-ui` lacks: the large number, the chart, the ruler and the Save bar.
+- **Typeface:** IBM Plex Sans, in up to 3 weights of 22 to 25 KB each, which the browser may download again each time the
+  page opens. To use the system's typeface instead, remove the `thingface-fonts.css` link.
+- **Theme:** the one chosen in ThingFace: from the `#theme=` of the address before the first paint, then live through
+  `dev.on('user')`. With neither, the system's.
+- **Language, dates and times:** the account's language and time zone (`dev.user.locale`, `dev.user.timeZone`), live too.
+  Changing them does not touch what is being typed.
+
+## What the page shows in each state
+
+The page has no product name and no online/offline badge: ThingFace's own bar shows both. The logic is in the
+`situation` and `blocked` functions of the page's `<testable>` block, checked by `tests/page_test.mjs`:
+
+| State | Dashboard | Settings |
 |---|---|---|
-| `connecting` (the tab has not reached the cloud yet) | connecting… | Connecting to the cloud… |
-| `online` with no state of this connection (the cloud says the board is connected; it has not answered yet) | board connected, waiting for its answer… | Board connected, waiting for its answer… |
-| `online` with the state | nothing (or "no news from the board for N s" after 15 s) | the temperature's |
-| `offline` (the board is out of the cloud) | board disconnected | The board is disconnected from the cloud. Waiting for it to come back… |
-| `reconnecting` (the tab is without the cloud) | no connection to the cloud, trying again | No connection to the cloud, trying again… |
-| `closed` | session closed (reason) | Session closed. |
+| `online`, with a state from up to 15 s ago | the reading, live | enabled |
+| `online`, with no new state for more than 15 s | the last known state | enabled |
+| `offline` (the board is out of the cloud) | the last known state, with no alert | disabled, with the reason next to Save |
+| `reconnecting` (this tab is without the cloud) | a note, and the last known state | disabled, with the reason |
+| `closed` | a note with the reason, and the last known state | disabled, with the reason |
+| `connecting`, or `online` before the board's first answer | the last known state, if the cloud kept one; otherwise a sentence in the place of the temperature, which after 15 s says that the board is not answering | disabled, with the reason |
 
-The state kept by the cloud (`lastKnown`), or one from before the board or the tab dropped, fills the dashboard but
-does not count as an answer: the board is still "waiting for its answer" until a new state arrives.
+- **The last known state** is the number dimmed, "Last reading, 20 min ago" (or the day and time, from yesterday
+  back), the relays under "Last known state" and the part of the chart with no data.
+- **Reloading the page with the board off** shows the last known state only if the cloud keeps it: turn on *Keep the last
+  state* in the product's settings. A board that has just lost its power stays `online` until the cloud misses it.
+- **Alerts:** a red one when the sensor fails ("No sensor reading"), with the time of the last good reading, and a green
+  one for 10 s after saving ("Settings saved.").
+- The state kept by the cloud (`lastKnown`), or one from before the board or the tab dropped, does not count as an
+  answer: the settings stay disabled until a new state arrives, so nobody saves over values that may be old.
 
 ## What is not on the cloud page
 
@@ -86,10 +115,11 @@ does not count as an answer: the board is still "waiting for its answer" until a
 
 ## Build
 
-You need the ThingFace SDK (see [thingface.com](https://thingface.com)) and, to bind the board to a product, the
-product's keys from the ThingFace portal.
+You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), version 1.30.0, and, to bind the board to
+a product, the product's keys from the ThingFace portal.
 
 ```sh
+git clone --branch v1.30.0 https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
 cp platformio_local.ini.example platformio_local.ini     # then set the SDK path and your product's keys
 python -m platformio run -e heatlatch-cloud
 ```
@@ -98,7 +128,8 @@ python -m platformio run -e heatlatch-cloud
   and the pre-script `cloud_pio.py`. `python -m platformio run` without `-e` still builds only `heatlatch`.
 - `cloud_pio.py` writes to `.pio/cloud` (ignored by git): the ThingFace library packed from the SDK
   (`tools/pack_arduino.py`) and, with `custom_heatlatch_ui = firmware`, the page's `devui_bundle.h`
-  (`tools/devui_pack.py --arduino`). `pack_arduino.py` needs `cmake` (on the PATH or in `CMAKE`).
+  (`tools/devui_pack.py --arduino`). Use a git clone of the SDK, not a source
+  archive: the library's build date comes from the commit. `cmake` is optional.
 - `platformio_local.ini` (not in git) holds what belongs to your machine and your product:
 
   | Option | Environment variable | What it is |
@@ -110,14 +141,30 @@ python -m platformio run -e heatlatch-cloud
   | `custom_thingface_endpoint`, `custom_thingface_roots` | `THINGFACE_ENDPOINT`, `THINGFACE_ROOTS` | a test endpoint and its root certificates (PEM); they go together |
   | `custom_cloud_flags` | — | extra compiler flags for this machine only |
 
-- **ThingFace SDK 1.13.0 or later.** The signed HELLO transcript is built in `DEVUI_CONN_TXBUF` (768 B here). An
-  earlier SDK also needs `-D DEVUI_CONN_SCRATCH=768u`, and uses about 10 KB more RAM while online.
+- **ThingFace SDK 1.30.0** is the version this firmware is built with. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B
+  here: the first holds the state message, the second also the signed HELLO transcript, which takes at most 444 B in
+  this firmware (521 B with the interface embedded).
+- **Keep the same project key on a paired board.** The SDK remembers the project key in the board's flash (the first
+  boot with this SDK only stores it). A firmware flashed later with another key, or with none, makes the board leave its
+  ThingFace account, restart and come back with a new identity, to be paired again.
 - **160 MHz** in the cloud env (`board_build.f_cpu = 160000000L`; `heatlatch` stays at 80 MHz). Opening each
   connection has one BearSSL call that cannot be split and holds `loop()` (the relays) for about 1 s at 160 MHz and 2 s
   at 80 MHz. The trade-off is the ESP's consumption and heat at 160 MHz against twice the wait on each reconnection.
 
-At the first boot the board creates its key and prints the pairing code on the serial console; use it to claim the
-board in the ThingFace portal.
+### Pairing the board
+
+The first time the board reaches the cloud, right after it joins the Wi-Fi network, it creates its key and prints a
+pairing code and a link on the serial console, valid for 10 minutes. Open the link, or type the code in ThingFace, to
+claim the board.
+
+### Trying it without a product
+
+Without `custom_thingface_project_key` and `custom_thingface_fw_key` the board is a standalone device: no product, no
+updates over the cloud. Set `custom_heatlatch_ui = firmware` as well, so that the page travels in the firmware. It is a
+way to try a change to the page on a bench board without publishing it to the boards of a product.
+
+The cloud asks the board for an embedded page when the board connects. Right after pairing, ThingFace may still say that
+the device has not sent an interface: restart the board and it is sent on the new connection.
 
 ## Publishing the interface
 
@@ -154,8 +201,20 @@ python -B <sdk>/tools/devui.py publish web --project-key <pk_...> --key-file <pa
 
 ## Memory and timing
 
-Reference figures from a bench ESP8266EX (the heap and OTA figures with SDK 1.13.0, the cloud online and no tab open).
-Free memory varies by about 1.5 KB from one moment to the next, so compare builds only by interleaving them:
+Figures from a bench ESP8266EX, with no sensor and no relays. Free memory varies by about 1.5 KB from one moment to the
+next, so compare builds only by interleaving them.
+
+With **0.4.1 and SDK 1.30.0**, the page embedded and no OTA (a build with OTA has about 2.8 KB less free):
+
+| What | Measured |
+|---|---|
+| free heap, online with no tab open | 17 to 19.5 KB (largest block 18 KB) |
+| lowest free heap seen, while pairing | 12.3 KB |
+| from the restart to the cloud, with the network saved | about 5 s |
+| longest `loop()` interval, the connection included | 786 ms |
+| a local page (10 to 13 KB), with the cloud online | 0.1 to 0.3 s |
+
+With **SDK 1.13.0 or earlier**, not measured again since:
 
 | What | Measured |
 |---|---|

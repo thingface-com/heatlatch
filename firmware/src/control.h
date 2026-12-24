@@ -12,16 +12,18 @@ struct Band {
     float off_at;  // deg C: reaching it turns the relay off
 };
 
-static const float TEMP_MIN = 0.0f;
-static const float TEMP_MAX = 100.0f;
+static const float TEMP_MIN = -50.0f;  // the range of the settings; the DS18B20 itself measures -55 to 125
+static const float TEMP_MAX = 120.0f;
 static const float BAND_MIN = 0.2f;  // smallest distance between on_at and off_at
 static const float BAND_MAX = 10.0f;
 static const uint16_t MIN_OFF_MAX_S = 3600;
 
 // The DS18B20 returns -127 with no sensor and exactly 85.0 when read before the first
-// conversion (its power-on value). A real 85.0 is rejected too, which is acceptable here.
-inline bool temperature_valid(float t) {
-    return t > -55.0f && t < 125.0f && t != 85.0f;
+// conversion (its power-on value). So 85.0 only counts as a real reading when the last valid one
+// (`last`, NaN if there is none) was already next to it: a load held at 85 is not a sensor failure.
+inline bool temperature_valid(float t, float last) {
+    if (t == 85.0f) return fabsf(last - 85.0f) <= 2.0f;  // false with NaN
+    return t > -55.0f && t < 125.0f;
 }
 
 inline bool band_cools(const Band& b) {
@@ -54,7 +56,7 @@ struct Control {
     float on_at;              // deg C
     float off_at;             // deg C
     bool on_if_sensor_fails;  // with no sensor reading: turn on (true) or off (false)
-    uint16_t min_off_s;       // minimum time off before turning on again (compressor, pump)
+    uint16_t min_off_s;       // minimum time off before turning on again (compressor, motor)
 };
 
 struct Config {
@@ -69,7 +71,7 @@ inline Band control_band(const Control& c) {
 // Why a configuration was rejected (none = it is valid).
 enum class Reject {
     none,
-    cool_range,     // outside 0..100, or the two temperatures not 0.2..10 apart
+    cool_range,     // outside TEMP_MIN..TEMP_MAX, or the two temperatures not 0.2..10 apart
     cool_order,     // cooling needs on_at > off_at
     heat_range,
     heat_order,     // heating needs on_at < off_at

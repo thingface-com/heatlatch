@@ -39,17 +39,24 @@ int main() {
     check(relay_decide(true, 21.0f, heat) == false, "heating turns off at 21.0");
 
     // DS18B20 readings
-    check(!temperature_valid(-127.0f), "-127 (no sensor) is invalid");
-    check(!temperature_valid(85.0f), "85.0 (power-on) is invalid");
-    check(!temperature_valid(NAN), "NaN is invalid");
-    check(temperature_valid(84.9375f), "84.9375 is valid");
+    check(!temperature_valid(-127.0f, 20.0f), "-127 (no sensor) is invalid");
+    check(!temperature_valid(85.0f, NAN), "85.0 with no reading before it (power-on) is invalid");
+    check(!temperature_valid(85.0f, 20.0f), "85.0 right after 20 (the sensor restarted) is invalid");
+    check(temperature_valid(85.0f, 84.9375f) && temperature_valid(85.0f, 85.0625f), "85.0 next to the last reading is real");
+    check(!temperature_valid(85.0f, 82.9f), "85.0 more than 2 degrees from the last reading is invalid");
+    check(!temperature_valid(NAN, 20.0f), "NaN is invalid");
+    check(temperature_valid(84.9375f, NAN), "84.9375 is valid");
+    check(temperature_valid(-18.0f, NAN) && temperature_valid(110.0f, NAN), "-18 and 110 are valid");
 
     // one band
     check(!band_valid(Band{30.0f, 30.0f}), "on_at equal to off_at is invalid");
     check(!band_valid(Band{30.1f, 30.0f}), "a band narrower than 0.2 is invalid");
     check(!band_valid(Band{45.0f, 30.0f}), "a band wider than 10 is invalid");
     check(!band_valid(Band{NAN, 30.0f}), "on_at NaN (erased flash) is invalid");
-    check(!band_valid(Band{101.0f, 99.0f}), "above 100 is invalid");
+    check(band_valid(Band{-18.0f, -20.0f}) && band_valid(Band{-1.0f, 1.0f}), "below zero, and across zero, is valid");
+    check(band_valid(Band{120.0f, 119.0f}) && band_valid(Band{-49.0f, -50.0f}), "the ends of the range are valid");
+    check(!band_valid(Band{120.5f, 119.0f}), "above 120 is invalid");
+    check(!band_valid(Band{-49.0f, -50.5f}), "below -50 is invalid");
 
     // the configuration of the two relays
     const Config base = base_config();
@@ -88,9 +95,9 @@ int main() {
     check(up.cool.on_at == 28.5f && up.cool.off_at == 27.5f && up.heat.on_at == 24.5f && up.heat.off_at == 25.5f,
           "shifting by +0.5 moves the four");
     c = base;
-    c.cool = Control{true, 100.0f, 99.0f, false, 60};
+    c.cool = Control{true, 120.0f, 119.0f, false, 60};
     const Config top = config_shift(c, 0.5f);
-    check(top.cool.on_at == 100.0f, "shifting beyond 100 changes nothing");
+    check(top.cool.on_at == 120.0f, "shifting beyond 120 changes nothing");
 
     // one relay over time
     const Control r = base.cool;  // on at 28, off at 27, minimum off time 60 s

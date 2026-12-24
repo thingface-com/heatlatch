@@ -1,7 +1,7 @@
 # HeatLatch firmware
 
 Thermostat firmware for the [HeatLatch board](../hardware/README.md) (ESP-12F, 2 relays, DS18B20, no display), built
-with PlatformIO and the Arduino core for the ESP8266. It reads the water temperature from a DS18B20 and runs **two
+with PlatformIO and the Arduino core for the ESP8266. It reads the temperature from a DS18B20 and runs **two
 independent controls**: **relay 1 cools** and **relay 2 heats**, each with its own on/off temperatures. The state is
 shown on the serial console and in the browser, and the settings are changed in the browser, on the serial console or
 with the board's button.
@@ -30,20 +30,22 @@ Each relay has its own control, configured separately:
 | Field | Cool (relay 1) | Heat (relay 2) |
 |---|---|---|
 | **enabled** | when disabled, the relay stays off | same |
-| **turns on at / turns off at** (°C) | on with the water at `>= on`, off at `<= off`; needs **on > off** | on at `<= on`, off at `>= off`; needs **on < off** |
-| **minimum off time** (s) | time off before it may turn on again (protects a compressor or a pump), 0 to 3600 | same |
+| **turns on at / turns off at** (°C) | on at `>= on`, off at `<= off`; needs **on > off** | on at `<= on`, off at `>= off`; needs **on < off** |
+| **minimum off time** (s) | time off before it may turn on again (protects a compressor or a motor), 0 to 3600 | same |
 | **turn on if the sensor fails** | with no sensor reading, turn on (ticked) or off | same; both ticked is rejected |
 | factory default | **disabled**, on at 28.0, off at 27.0, 60 s | **disabled**, on at 24.0, off at 25.0, 10 s |
 
-- Between the two temperatures the relay stays as it is (hysteresis). Each pair: from 0 to 100 °C, 0.2 to 10 °C apart.
+- Between the two temperatures the relay stays as it is (hysteresis). Each pair: from -50 to 120 °C, 0.2 to 10 °C apart.
+  (The DS18B20 is accurate to ±0.5 °C from -10 to 85 °C, and less accurate outside that.)
 - **The two are never on together:** heating must turn off no higher than the temperature where cooling turns off
   (`heat.off_at <= cool.off_at`); a configuration that breaks this is rejected, and in the code a relay that is on
   also locks the other one out. The rule holds even with one of them disabled, so that enabling it later cannot create
   a conflict.
 - **Turning off is immediate; turning on again respects the minimum off time**, counted from that relay's last
   turn-off and also from boot (after a short power cut, the compressor does not restart right away).
-- **Sensor missing** (-127) or the power-on reading (85.0) three times in a row: the temperature is reported as a
-  fault and each relay goes right away to its "turn on if the sensor fails" setting (from the factory, both turn off).
+- **Sensor missing** (-127) or the power-on reading (exactly 85.0, when the last reading was not within 2 °C of it) three
+  times in a row: the temperature is reported as a fault and each relay goes right away to its "turn on if the sensor
+  fails" setting (from the factory, both turn off).
 - The state of each relay is `disabled`, `on`, `off` or `waiting` (it wants to turn on, but the minimum off time or the
   other relay holds it).
 - **Changing the settings:** in the browser (`/config`, below), on the serial console or with the button. Everything
@@ -57,7 +59,9 @@ Each relay has its own control, configured separately:
 cool|heat on <C> | off <C> | enabled yes|no | minoff <s> | fail on|off
 ```
 
-For example `cool on 28` or `heat enabled yes`. An invalid value is rejected and the console says why.
+For example `cool on 28` or `heat enabled yes`. An invalid value is rejected and the console says why. Each command
+changes one value and the result has to be valid by itself, so a large change (from 28 °C to -18 °C, say) takes several
+steps here; the settings page sends all the values at once.
 
 The console prints the state every 5 s and at every change, on a single line:
 
@@ -91,8 +95,8 @@ On release:
   chosen network.
 - **Blue LED:** fast blink = portal open; slow blink = searching for the network; off = connected; solid while FLASH is
   held = release to open the portal.
-- `src/secrets.h` (not in git, template in [`src/secrets.h.example`](src/secrets.h.example)) is **optional**: if it
-  exists, its network is used only at the first boot, while the flash has no saved network.
+- The network is only ever set in the portal: no Wi-Fi credentials are compiled into the firmware, where anyone with
+  the binary could read them.
 
 The network name and the portal password are the constants `NETWORK_NAME` and `PORTAL_PASSWORD` in
 [`src/main.cpp`](src/main.cpp). Change the password if the board is installed where others could reach its portal.
@@ -105,8 +109,8 @@ Keep it on a network you trust.
 
 | Route | Response |
 |---|---|
-| `GET /` | the **dashboard**: the temperature with a sentence about what is happening and the settings icon; the ruler with the heating band (orange) and the cooling band (blue), the temperature marked on it and the sensor's state; one card per ENABLED relay (state, temperatures and a note such as "Turns on in 7 s"); and the information card (Wi-Fi, the IP, uptime, the last reset and free memory). Reloads every 5 s |
-| `GET /config` | the **settings** page: the fields of both controls, with the same validation as the serial console, and the **Change Wi-Fi network** button. It does not reload by itself, so as not to wipe what is being typed. A successful save goes back to the dashboard; a rejection stays here, with the reason |
+| `GET /` | the **dashboard**: the temperature with a sentence about what is happening ("Cooling down to 25.0 °C", "Waiting to cool"), the settings icon in the corner, and the ruler, with one lane per ENABLED control (its band and its two temperatures) and the current temperature marked across them; the relays (state, temperatures and, when there is something to explain, a note such as "Turns on in 95 s"); and the board (Wi-Fi, uptime, the IP, the last reset and free memory). With both controls disabled, a button to the settings takes the place of the relays; with the sensor failed, a warning comes first. Reloads every 5 s |
+| `GET /config` | the **settings** page: the fields of both controls, with the same validation as the serial console, with a switch for each on/off choice, and the **Change Wi-Fi network** button. It does not reload by itself, so as not to wipe what is being typed. A successful save goes back to the dashboard; a rejection stays here, with the reason at the top and the saved values back in the fields |
 | `POST /settings` | both controls at once: `c_enabled`, `c_on`, `c_off`, `c_min_off`, `c_fail` (cool) and `h_*` (heat); an unticked checkbox is not sent; a decimal comma is accepted. Redirects to `/` when saved, or to `/config?r=<code>` with the reason |
 | `POST /portal` | opens the Wi-Fi portal for 3 min. With the board on the network, the portal shows up **at the same address** (reload the page in a few seconds) and also on the `heatlatch` network |
 | `GET /state` | the state as JSON (below) |
@@ -155,10 +159,18 @@ Anything other than Portuguese is shown in English. The serial console is always
 the code that uses them: the `TR(english, portuguese)` macro in [`src/main.cpp`](src/main.cpp) and the `TEXT` table in
 [`web/index.html`](web/index.html). **A change to the interface goes in both pages.**
 
-The pages use a dark or a light theme (the local pages follow the system's; the cloud page follows the one chosen in
-ThingFace) and the system font, so they work with no internet, including in the portal. In the firmware, the CSS and
-the fixed texts stay in flash (`PROGMEM`/`PSTR`) and each page is sent in chunks (the `Page` class in `main.cpp`): the
-ESP8266 does not have the RAM to build a whole page at once.
+## Look of the local pages
+
+The pages the board serves use the ThingFace colors and pieces (the `--tf-*` variables and the `tf-*` classes of
+`thingface-ui`), so they match the cloud page. The board cannot count on the internet, so it carries its own copy of
+what it uses, in [`src/page_style.h`](src/page_style.h): no script, no external file, the system font, and the light
+or dark theme of the system (`prefers-color-scheme`). The cloud page follows the theme chosen in ThingFace. The
+product's name shows only in the browser tab.
+
+The CSS, the icons and the fixed texts stay in flash (`PROGMEM`/`PSTR`) and each page (9 to 13 KB) is sent in chunks
+of up to 1 KB (the `Page` class in `main.cpp`): the ESP8266 does not have the RAM to build a whole page at once. With no
+script in the page, the ruler is calculated on the board. Text in flash can only be read through the
+`_P` functions; a plain read is an exception on the ESP8266.
 
 ## Build, flash and test
 
@@ -185,7 +197,7 @@ for the board:
 ```
 
 With `--erase-all` before the `0x0`, the whole flash is erased: the saved network and settings are gone (the board is
-back to the factory defaults, both controls disabled, and joins the Wi-Fi through `secrets.h` or the portal).
+back to the factory defaults, both controls disabled, and opens the portal to join a Wi-Fi network).
 
 Any FTDI, CH340 or CP2102 adapter works. Old or cloned **PL2303HXA** adapters show up on Windows, but recent Prolific
 drivers refuse to open the port.
@@ -208,6 +220,7 @@ node page_test.mjs
 | File | What it holds |
 |---|---|
 | `src/main.cpp` | pins, sensor, relays, button, Wi-Fi and portal, the local pages, the serial console |
+| `src/page_style.h` | the style sheet and the icons of the local pages |
 | `src/control.h` | the decision logic: hysteresis, validation, the interlock, the minimum off time |
 | `src/settings.h` | the settings fields (form and cloud JSON) → a candidate configuration |
 | `src/i18n.h` | the language choice |

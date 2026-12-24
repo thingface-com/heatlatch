@@ -1,169 +1,285 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light dark">
 <title>HeatLatch</title>
 <script>
-// The theme BEFORE the first paint: the portal mounts the iframe with #theme=dark|light in the fragment, the theme in
-// use in ThingFace. Without it, the system's. Changes with the page open come later through devui.js (dev.on('user')).
+// The theme BEFORE the CSS and the first paint: the portal mounts the iframe with #theme=dark|light in the fragment,
+// the theme in use in ThingFace. Without it, thingface-tokens.css follows the system's. The changes with the page open
+// come later through devui.js (dev.on('user')).
 (function () {
   var m = /(?:^#|&)theme=(dark|light)(?:&|$)/.exec(location.hash);
-  var t = m ? m[1] : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  document.documentElement.dataset.theme = t;
-  document.documentElement.dataset.themeFragment = m ? m[1] : '';
+  if (m) document.documentElement.dataset.theme = m[1];
 })();
 </script>
-<style>:root{color-scheme:dark;--c081a2e:#081A2E;--c0f1215:#0F1215;--c12261b:#12261B;--c16263a:#16263A;--c171c21:#171C21;--c1e252c:#1E252C;--c232a31:#232A31;--c245a3a:#245A3A;--c25507f:#25507F;--c262d34:#262D34;--c2a1517:#2A1517;--c2a1608:#2A1608;--c2b333b:#2B333B;--c2e363e:#2E363E;--c33241a:#33241A;--c4c9bf0:#4C9BF0;--c5a2a2a:#5A2A2A;--c5bd28c:#5BD28C;--c6b2c31:#6B2C31;--c7a4a22:#7A4A22;--c7fc0ff:#7FC0FF;--c8a3b3b:#8A3B3B;--c8d98a3:#8D98A3;--c9aa5af:#9AA5AF;--ca6e8c1:#A6E8C1;--cb3daff:#B3DAFF;--cc3cbd2:#C3CBD2;--ce8873d:#E8873D;--ce8ecef:#E8ECEF;--cf07a7a:#F07A7A;--cf2a3a3:#F2A3A3;--cf2c46b:#F2C46B;--cf5b3b3:#F5B3B3;--cffa95e:#FFA95E;--cffb57a:#FFB57A;--cffffff:#FFFFFF}
-:root[data-theme=light]{color-scheme:light;--c081a2e:#081A2E;--c0f1215:#F4F6F8;--c12261b:#E3F4EA;--c16263a:#E1EEFB;--c171c21:#FFFFFF;--c1e252c:#EEF1F4;--c232a31:#E6EAEE;--c245a3a:#9CD3B2;--c25507f:#8DB8E8;--c262d34:#DDE2E7;--c2a1517:#FBE7E7;--c2a1608:#2A1608;--c2b333b:#C9D0D7;--c2e363e:#CBD2D9;--c33241a:#FCEBDD;--c4c9bf0:#2F80DA;--c5a2a2a:#E7B0B0;--c5bd28c:#1F9D55;--c6b2c31:#E3A5A5;--c7a4a22:#EBB98C;--c7fc0ff:#1F6FC5;--c8a3b3b:#D98C8C;--c8d98a3:#6B7680;--c9aa5af:#5B6670;--ca6e8c1:#1E6B40;--cb3daff:#1858A0;--cc3cbd2:#3D4750;--ce8873d:#D9731F;--ce8ecef:#12171C;--cf07a7a:#D64545;--cf2a3a3:#C0392B;--cf2c46b:#A86A00;--cf5b3b3:#9B2C2C;--cffa95e:#F08A30;--cffb57a:#D9731F;--cffffff:#FFFFFF}
-:root[data-theme=light] .btn:hover{background:#2A3138}
+<!-- ThingFace's look, served by the cloud next to this page: it takes no room in the firmware (see CLOUD.md) -->
+<link rel="stylesheet" href="/_devui/lib/thingface-ui@1/thingface-fonts.css">
+<link rel="stylesheet" href="/_devui/lib/thingface-ui@1/thingface-tokens.css">
+<link rel="stylesheet" href="/_devui/lib/thingface-ui@1/thingface-ui.css">
+<style>
+/* Only what thingface-ui does not have (hl-*). Every color is a --tf-* variable. The fallbacks (currentColor, Canvas,
+   the sizes) are for a page left without the ThingFace files: plain, but readable and working. */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-padding-bottom: 96px; }  /* the field with the focus stays clear of the Save bar */
+body { font-family: var(--tf-font-sans, system-ui, sans-serif); }
+.hl-page { --pad: clamp(16px, 2.5vw, 32px); max-width: calc(1216px + 2 * var(--pad)); margin: 0 auto; padding: var(--pad); }
+.hl-i { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hl-i18 { width: 18px; height: 18px; }
+.hl-i14 { width: 14px; height: 14px; }
+.hl-cool { color: var(--tf-data-3); }
+.hl-heat { color: var(--tf-data-1); }
+.hl-quiet { color: var(--tf-text-muted); }
+.hl-small { margin: 2px 0 0; font-size: 14px; line-height: 20px; }
+.hl-note { display: flex; gap: 10px; align-items: flex-start; }
+.hl-live { display: contents; }
+.hl-note strong { font-weight: 600; }
+.hl-note .hl-i { color: var(--tf-danger); }
+.tf-note-ok .hl-i { color: var(--tf-ok); }
 
-*{box-sizing:border-box}
-body{margin:0;background:var(--c0f1215);color:var(--ce8ecef);font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
-main{max-width:430px;margin:0 auto;padding:24px 20px 40px;display:flex;flex-direction:column;gap:20px}
-main[hidden],[hidden]{display:none}
-a{color:var(--c7fc0ff)}a:hover{color:var(--cb3daff)}
-h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.01em}
-p{margin:0}
-.stack{display:flex;flex-direction:column;gap:2px}
-.muted{font-size:13px;color:var(--c8d98a3)}
-.chip{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--c9aa5af);border:1px solid var(--c262d34);border-radius:999px;padding:6px 10px;white-space:nowrap}
-.dot{width:7px;height:7px;border-radius:50%}
-.temp{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 4px}
-.temp .gear{position:absolute;right:0;top:14px}
-.num{display:flex;align-items:flex-start;font-variant-numeric:tabular-nums;line-height:1}
-.num b{font-size:96px;font-weight:300;letter-spacing:-.04em}
-.num i{font-style:normal;font-size:28px;color:var(--c9aa5af);margin:14px 0 0 6px}
-.summary{font-size:14px;text-align:center}
-.card{background:var(--c171c21);border:1px solid var(--c262d34);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
-.card.on-c{border-color:var(--c25507f)}.card.on-h{border-color:var(--c7a4a22)}
-.ruler{gap:10px;padding:18px 18px 14px}
-.track{position:relative;height:28px}
-.track div{position:absolute;top:11px;height:6px;border-radius:3px}
-.track .bg{left:0;right:0;background:var(--c232a31)}
-.track .mark{top:2px;width:4px;height:24px;margin-left:-2px;border-radius:2px;background:var(--ce8ecef);box-shadow:0 0 0 3px var(--c171c21)}
-.scale{position:relative;height:16px;font-size:12px;color:var(--c8d98a3);font-variant-numeric:tabular-nums}
-.scale span{position:absolute;transform:translateX(-50%)}
-.scale .start{transform:none;left:0}.scale .end{transform:none;right:0}
-.legend{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--c9aa5af)}
-.sensor{display:flex;justify-content:flex-end}
-.gear{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:auto;border:1px solid var(--c262d34);border-radius:12px;background:none;color:var(--cc3cbd2);cursor:pointer;padding:0}
-.legend span{display:flex;align-items:center;gap:6px}
-.legend i{width:10px;height:4px;border-radius:2px}
-.list{display:flex;flex-direction:column;gap:12px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ident{display:flex;align-items:center;gap:12px}
-.ico{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--c1e252c)}
-.ico.c{background:var(--c16263a)}.ico.h{background:var(--c33241a)}
-.name{display:flex;flex-direction:column;gap:1px}.name b{font-size:17px;font-weight:600}.name small{font-size:12px;color:var(--c8d98a3)}
-.pill{font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--cc3cbd2);background:var(--c232a31);white-space:nowrap}
-.pill.on-c{color:var(--c081a2e);background:var(--c4c9bf0)}.pill.on-h{color:var(--c2a1608);background:var(--cffa95e)}
-.pill.dis{color:var(--c8d98a3);background:transparent;box-shadow:inset 0 0 0 1px var(--c2e363e)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.val{display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
-.val span{font-size:12px;color:var(--c8d98a3)}.val b{font-size:20px;font-weight:400}
-.note{font-size:12px;color:var(--c8d98a3)}
-.chart{gap:6px;padding:14px 16px}
-.chart .plot{position:relative}
-.chart svg{display:block;width:100%;height:120px}
-.chart .peak,.chart .valley{position:absolute;transform:translate(-50%,-125%);font-size:11px;color:var(--c9aa5af);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
-.chart .valley{transform:translate(-50%,25%)}
-.chart .limit{position:absolute;left:0;transform:translateY(-115%);font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none;background:var(--c171c21);padding:0 3px 0 0;line-height:1.2}
-.axis{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--c8d98a3);font-variant-numeric:tabular-nums}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--ce8ecef);color:var(--c0f1215);font:inherit;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer}
-.btn:hover{background:var(--cffffff)}
-.btn:disabled{opacity:.5;cursor:default}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--c8d98a3)}
-.card.info{padding:10px 14px;gap:6px;border-radius:14px}
-.foot a{color:var(--c7fc0ff);text-decoration:none}.foot a:hover{color:var(--cb3daff)}
-.foot span{display:flex;align-items:center;gap:6px}
-.back{align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:44px;font:inherit;font-size:15px;color:var(--c7fc0ff);background:none;border:0;padding:0;cursor:pointer}
-.back:hover{color:var(--cb3daff)}
-.notice{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:14px 16px;font-size:14px}
-.notice svg{flex:none;margin-top:1px}
-.notice.ok{background:var(--c12261b);border:1px solid var(--c245a3a);color:var(--ca6e8c1)}
-.notice.err{background:var(--c2a1517);border:1px solid var(--c6b2c31);color:var(--cf5b3b3)}
-.notice.busy{background:var(--c171c21);border:1px solid var(--c262d34);color:var(--cc3cbd2)}
-form{margin:0;display:flex;flex-direction:column;gap:16px}
-fieldset{margin:0;min-width:0;border:1px solid var(--c262d34);border-radius:18px;background:var(--c171c21);padding:18px;display:flex;flex-direction:column;gap:18px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:var(--cc3cbd2);cursor:pointer}
-.switch{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;margin:0;border-radius:999px;background:var(--c2b333b);position:relative;cursor:pointer;transition:background .15s}
-.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--cc3cbd2);transition:left .15s}
-.switch:checked::after{left:23px;background:var(--cffffff)}
-.switch.c:checked{background:var(--c4c9bf0)}.switch.h:checked{background:var(--ce8873d)}
-.switch:focus-visible,.field input:focus-visible{outline:2px solid var(--c7fc0ff);outline-offset:2px}
-.field-label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--c9aa5af)}
-.field{display:flex;align-items:center;background:var(--c0f1215);border:1px solid var(--c2e363e);border-radius:12px;padding:0 12px;min-height:48px}
-.field input{width:100%;min-width:0;background:transparent;border:0;color:var(--ce8ecef);font:inherit;font-size:20px;font-variant-numeric:tabular-nums}
-.field span{color:var(--c8d98a3);font-size:14px}
-.check{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;cursor:pointer}
-.check input{width:20px;height:20px;margin:0}
-.hint{font-size:13px;line-height:1.5;color:var(--c8d98a3)}
-.block{border:1px solid var(--c262d34);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.hl-cols, .hl-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.hl-hero { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 44px; }
+.hl-hero h1 { font-weight: 400; }
+.hl-num { display: flex; align-items: baseline; gap: 6px; font-size: 64px; line-height: 72px; letter-spacing: -.03em; }
+.hl-num small { font-size: 22px; }
+.hl-say { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; }
+.hl-gear { position: absolute; top: 0; right: 0; width: 44px; padding: 0; }
+.hl-empty { padding-right: 56px; }
+
+.hl-last { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--tf-border); }
+.hl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hl-head .tf-muted { font-variant-numeric: tabular-nums; }
+.hl-graph { display: flex; }
+.hl-plot { position: relative; flex: 1 1 0; min-width: 0; height: 168px; touch-action: pan-y; border-radius: var(--tf-radius-s); }
+.hl-draw, .hl-draw svg { display: block; width: 100%; height: 100%; }
+.hl-gut { position: relative; flex: none; width: 40px; }
+.hl-gut, .hl-axis { font-size: 13px; line-height: 18px; color: var(--tf-text-muted); font-variant-numeric: tabular-nums; }
+.hl-gut span[style] { position: absolute; left: 10px; transform: translateY(-50%); white-space: nowrap; }
+.hl-gut svg { position: absolute; left: 0; width: 8px; stroke: currentColor; overflow: visible; }
+.hl-axis { display: flex; padding-top: 6px; }
+.hl-axis > div:first-child { flex: 1 1 0; display: flex; justify-content: space-between; }
+.hl-name, .hl-mid { display: none; }
+.hl-plot svg .c { fill: var(--tf-data-3, currentColor); stroke: var(--tf-data-3, currentColor); }
+.hl-plot svg .h { fill: var(--tf-data-1, currentColor); stroke: var(--tf-data-1, currentColor); }
+.hl-plot rect { fill-opacity: .12; stroke-width: 0; }
+.hl-plot line { stroke-width: 1; stroke-dasharray: 4 3; }
+.hl-plot polyline { fill: none; stroke: var(--tf-data-2, currentColor); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.hl-gap { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--tf-border-strong); background: var(--tf-surface-2); font-size: 13px; line-height: 18px; color: var(--tf-text-muted); }
+.hl-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--tf-data-2, currentColor); box-shadow: 0 0 0 2px var(--tf-surface); }
+.hl-dot.old { background: var(--tf-data-4, currentColor); }
+.hl-cross, .hl-ring { position: absolute; pointer-events: none; }
+.hl-cross { top: 0; bottom: 0; width: 1px; background: var(--tf-text-muted, currentColor); }
+.hl-ring { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--tf-surface); box-shadow: 0 0 0 2px var(--tf-text, currentColor); }
+
+.hl-relay, .hl-ident { display: flex; align-items: flex-start; gap: 12px; }
+.hl-ident { align-items: center; }
+.hl-relay:not([hidden]) ~ .hl-relay { padding-top: 16px; border-top: 1px solid var(--tf-border); }
+.hl-relay > div, .hl-ident > div { flex: 1 1 0; min-width: 0; }
+.hl-relay .hl-head { align-items: center; gap: 8px; }
+.hl-relay h2 span:last-child { font-weight: 400; color: var(--tf-text-muted); }
+.hl-ico { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--tf-radius); background: var(--tf-surface-2); }
+.hl-relay .tf-badge { flex: none; white-space: nowrap; }
+.hl-on { background: var(--tf-control); color: var(--tf-on-control); }
+.hl-on::before, .hl-was-on::before { background: currentColor; box-shadow: none; }
+.hl-wait { color: var(--tf-text); }
+.hl-wait::before { display: none; }
+.hl-lims { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--tf-text-muted); font-variant-numeric: tabular-nums; }
+.hl-lims b { font-weight: 400; }
+
+.hl-board { display: block; padding: 0; }
+.hl-board summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: var(--tf-radius-l); list-style: none; cursor: pointer; }
+.hl-board summary::-webkit-details-marker { display: none; }
+.hl-board summary .tf-muted { flex: 1 1 0; min-width: 0; line-height: 18px; }
+.hl-board summary .hl-i { color: var(--tf-text-muted); }
+.hl-board[open] summary .hl-i { transform: rotate(180deg); }
+.hl-board dl { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 4px 16px 16px; font-size: 14px; line-height: 20px; }
+.hl-board dl div { display: flex; justify-content: space-between; gap: 16px; }
+.hl-board dt { color: var(--tf-text-muted); }
+.hl-board dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hl-board dd a { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; }
+.hl-board .hl-more { display: none; }
+
+.hl-config { padding-bottom: 0; }
+.hl-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 0 0 4px -4px; padding: 0 8px 0 0; border: 0; border-radius: var(--tf-radius); background: none; color: var(--tf-link); font: inherit; cursor: pointer; }
+.hl-config h1:focus { outline: none; box-shadow: none; }
+.hl-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+.hl-form .tf-card { align-self: start; }
+.hl-ident label { font-size: 13px; line-height: 20px; color: var(--tf-text-muted); cursor: pointer; }
+.hl-set { display: grid; gap: 16px; }
+.hl-group { display: grid; gap: 8px; }
+.hl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hl-unit { position: relative; }
+.hl-unit .tf-input { -moz-appearance: textfield; appearance: textfield; padding-right: 52px; font-variant-numeric: tabular-nums; }
+.hl-unit .hl-sec { padding-right: 84px; }
+.hl-unit .tf-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hl-unit span { position: absolute; right: 12px; top: 11px; color: var(--tf-text-muted); font-size: 15px; line-height: 22px; pointer-events: none; }
+.hl-fail { padding-top: 12px; border-top: 1px solid var(--tf-border); }
+.hl-fail div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.hl-fail label { cursor: pointer; }
+.hl-tight { gap: 8px; }
+.hl-wifi { gap: 4px; }
+.hl-wifi .hl-head { align-items: stretch; }
+.hl-ruler { position: relative; display: grid; gap: 8px; }
+.hl-ruler.marked { padding-top: 24px; }
+.hl-lane { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 8px; font-size: 13px; line-height: 20px; }
+.hl-lane > div { position: relative; height: 20px; border-radius: var(--tf-radius-s); background: var(--tf-surface-2); font-variant-numeric: tabular-nums; }
+.hl-lane i { position: absolute; top: 0; bottom: 0; border-radius: var(--tf-radius-s); background: currentColor; }
+.hl-lane b { position: absolute; top: 0; font-weight: 400; white-space: nowrap; }
+.hl-mark { position: absolute; top: 20px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--tf-data-2, currentColor); box-shadow: 0 0 0 2px var(--tf-surface); }
+.hl-mark.old { background: var(--tf-data-4, currentColor); }
+.hl-at { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hl-savebar { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 calc(-1 * var(--pad)); padding: 12px var(--pad); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--tf-border); background: var(--tf-surface, Canvas); }
+.hl-savebar .tf-button { flex: none; min-width: 120px; }
+.hl-status { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; line-height: 20px; color: var(--tf-text-muted); }
+.hl-status.bad { font-weight: 500; color: var(--tf-danger); }
+
+@media (min-width: 800px) {
+  .hl-cols { grid-template-columns: minmax(0, 1fr) 356px; }
+  .hl-main { padding: 24px; gap: 20px; }
+  .hl-hero { flex-direction: row; align-items: flex-end; gap: 32px; }
+  .hl-num { font-size: 72px; line-height: 80px; }
+  .hl-say { padding: 0 56px 13px 0; font-size: 20px; line-height: 28px; }
+  .hl-empty { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .hl-empty .hl-say { padding: 0; }
+  .hl-last { padding-top: 20px; }
+  .hl-plot { height: 272px; }
+  .hl-gut { width: 160px; }
+  .hl-name, .hl-mid { display: inline; }
+  .hl-lims { gap: 0 32px; margin-top: 8px; }
+  .hl-lims b { display: block; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--tf-text); }
+  .hl-board .hl-more { display: flex; }
+  .hl-board[open] summary .hl-brief { visibility: hidden; }
+  .hl-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hl-bands { order: -1; }
+  .hl-bands, .hl-wifi, .hl-savebar { grid-column: 1 / -1; }
+  .hl-savebar { margin: 0; padding-left: 0; padding-right: 0; background: var(--tf-bg, Canvas); }
+}
+/* the system's high contrast takes the backgrounds away: what is drawn only with them gets the system's colors */
+@media (forced-colors: active) {
+  .hl-lane i, .hl-mark, .hl-dot, .hl-cross { background: CanvasText; forced-color-adjust: none; }
+  .hl-lane > div, .hl-gap { border: 1px solid GrayText; }
+}
 </style>
-<main id="dashboard">
-<p class="muted" id="alert" style="color:var(--cf2c46b);margin:0" hidden></p>
-<section class="temp" data-t-aria="waterTemperature"><button class="gear" type="button" id="go-config" data-t-aria="settings" data-t-title="settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button><div class="num"><b id="t">--</b><i>°C</i></div><span class="summary" id="summary" style="color:var(--c9aa5af)"></span></section>
-<section class="card ruler" id="ruler" data-t-aria="relayBands" hidden></section>
-<section class="card chart" id="chart" data-t-aria="lastHourTemperature" hidden></section>
-<section class="list" id="relays" data-t-aria="relays"></section>
-<section class="card info" data-t-aria="board"><div class="foot"><span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg><span id="rssi">Wi-Fi</span><a id="ip" target="_blank" rel="noopener" hidden></a></span><span id="up"></span></div>
-<div class="foot"><span id="reset"></span><span id="heap"></span></div></section>
+</head>
+<body>
+<svg hidden aria-hidden="true">
+<symbol id="i-cool" viewBox="0 0 24 24"><path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></symbol>
+<symbol id="i-heat" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.6 0-3.2-2-5.4-3.6-7.4-.6 1.6-1.6 2.6-2.9 3C13 7.5 11.4 4.4 9 2c.2 3.2-1.3 5.3-2.8 7.2C5 10.8 5 12.6 5 15.4 5 19.3 8 22 12 22Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+</svg>
+
+<main class="tf-page hl-page" id="dashboard">
+<p class="tf-note" id="note" role="status" hidden></p>
+<div role="status" class="hl-live"><div class="tf-note tf-note-ok hl-note" id="saved" hidden><svg class="hl-i" aria-hidden="true"><use href="#i-ok"/></svg><span data-t="saved"></span></div></div>
+<div class="tf-note tf-note-danger hl-note" id="fault" role="alert" hidden><svg class="hl-i" aria-hidden="true"><use href="#i-alert"/></svg><div><strong data-t="noReading"></strong><div data-t="checkSensor"></div></div></div>
+<div class="hl-cols">
+<section class="tf-card hl-main">
+<div class="hl-hero" id="hero">
+<div><h1 class="tf-muted" data-t="temperature"></h1><div class="tf-value hl-num" id="num" hidden><span id="t">--</span><small>°C</small></div></div>
+<p class="hl-say" id="say"><svg class="hl-i hl-i18" id="say-icon" aria-hidden="true" hidden><use/></svg><span id="summary"></span></p>
+<button class="tf-button hl-gear" type="button" id="go-config" data-t-aria="settings" data-t-title="settings"><svg class="hl-i" aria-hidden="true"><use href="#i-settings"/></svg></button>
+</div>
+<div class="hl-last" id="last">
+<div class="hl-head"><h2 class="tf-heading" data-t="lastHour"></h2><span class="tf-muted" id="read"></span></div>
+<p class="tf-muted" id="no-chart"></p>
+<div id="chart" hidden>
+<div class="hl-graph"><div class="hl-plot" id="plot" tabindex="0" role="slider" aria-valuemin="0"><div class="hl-draw" id="draw"></div><span class="hl-cross" id="cross" hidden></span><span class="hl-ring" id="ring" hidden></span></div><div class="hl-gut" id="gut" aria-hidden="true"></div></div>
+<div class="hl-axis"><div><span data-t="minAgo60"></span><span class="hl-mid" data-t="minAgo30"></span><span data-t="now"></span></div><div class="hl-gut" id="gut-axis"></div></div>
+</div>
+</div>
+</section>
+<div class="hl-side" id="side" hidden>
+<section class="tf-card" id="relays" data-t-aria="relays"><p class="tf-muted" id="last-known" data-t="lastKnown"></p></section>
+<section class="tf-card" id="first-use" hidden><div><h2 class="tf-heading" data-t="relays"></h2><p class="tf-muted" data-t="noneEnabled"></p></div><button class="tf-button tf-button-primary" type="button" id="go-config-first" data-t="settings"></button></section>
+<details class="tf-card hl-board" id="board">
+<summary><span class="tf-heading" data-t="board"></span><span class="tf-muted hl-brief" id="brief"></span><svg class="hl-i hl-i18" aria-hidden="true"><use href="#i-down"/></svg></summary>
+<dl>
+<div class="hl-more" id="row-wifi"><dt>Wi-Fi</dt><dd id="rssi"></dd></div>
+<div class="hl-more" id="row-up"><dt data-t="upLabel"></dt><dd id="up"></dd></div>
+<div id="row-ip"><dt data-t="localAddress"></dt><dd><a id="ip" target="_blank" rel="noopener"></a></dd></div>
+<div><dt data-t="lastReset"></dt><dd id="reset"></dd></div>
+<div><dt data-t="freeMemory"></dt><dd id="heap"></dd></div>
+</dl>
+</details>
+</div>
+</div>
 </main>
-<main id="config" hidden>
-<header class="stack" style="gap:14px"><button class="back" type="button" id="go-dashboard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span data-t="dashboard"></span></button><h1 data-t="settings"></h1></header>
-<div id="notice" hidden></div>
-<form id="f"><button class="btn" type="submit" id="save" data-t="save" disabled></button></form>
-<section class="block" aria-label="Wi-Fi"><div class="ident"><span class="ico"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--cc3cbd2)" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg></span><div class="name"><b>Wi-Fi</b><small style="font-size:13px;color:var(--c9aa5af)" id="network">-</small></div></div><p class="hint" data-t="wifiHint"></p></section>
+
+<main class="tf-page hl-page hl-config" id="config" hidden>
+<header><button class="hl-back" type="button" id="go-dashboard"><svg class="hl-i hl-i18" aria-hidden="true"><use href="#i-back"/></svg><span data-t="dashboard"></span></button><h1 class="tf-title" id="config-title" tabindex="-1" data-t="settings"></h1></header>
+<p class="tf-note" id="read-only" data-t="readOnly" hidden></p>
+<form class="hl-form" id="f" novalidate>
+<section class="tf-card hl-tight hl-bands" id="bands" hidden><h2 class="tf-heading" data-t="relayBands"></h2><div class="hl-ruler" id="ruler" role="img"></div></section>
+<section class="tf-card hl-tight hl-wifi"><div class="hl-head"><h2 class="tf-heading">Wi-Fi</h2><span class="tf-muted" id="network"></span></div><p class="tf-muted" data-t="wifiHint"></p></section>
+<div class="hl-savebar" id="savebar"><div class="hl-status" id="status" role="status"><svg class="hl-i hl-i18" id="status-icon" aria-hidden="true" hidden><use href="#i-alert"/></svg><span id="status-text"></span></div><button class="tf-button tf-button-primary" type="submit" id="save" data-t="save" disabled></button></div>
+</form>
 </main>
+
 <script type="module">
 import { connect } from '/_devui/v1.js';
 const $ = (id) => document.getElementById(id);
-const COLD = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--c7fc0ff)" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg>';
-const HOT = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--cffb57a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4 0 7-2.7 7-6.6 0-3.2-2-5.4-3.6-7.4-.6 1.6-1.6 2.6-2.9 3C13 7.5 11.4 4.4 9 2c.2 3.2-1.3 5.3-2.8 7.2C5 10.8 5 12.6 5 15.4 5 19.3 8 22 12 22Z"/></svg>';
-const OK = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const ERROR = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/></svg>';
 
-// <testable> (tests/page_test.mjs reads this block: the texts, the language choice and the connection status)
+// <testable> (tests/page_test.mjs reads this block: the texts, the language choice, the connection status, the elapsed
+// time, the geometry of the chart and of the ruler, and which field a rejection points to)
 // The texts, in English and in Portuguese. The language is the one of the ThingFace account of whoever opened the
 // page (dev.user.locale, live through dev.on('user')); with none, the browser's; anything but Portuguese is English.
 const TEXT = {
   en: {
     decimal: '.',
-    waterTemperature: 'Water temperature', settings: 'Settings', relayBands: 'Relay bands',
-    lastHourTemperature: 'Temperature in the last hour', relays: 'Relays', board: 'Board', dashboard: 'Dashboard',
-    save: 'Save',
-    wifiHint: 'The Wi-Fi network can only be changed from the local network: at heatlatch.local/config or by holding the board’s FLASH button for 5 s. While the Wi-Fi portal is open, the thermostat leaves the cloud until it closes (and keeps controlling the water).',
+    temperature: 'Temperature', settings: 'Settings', relayBands: 'Relay bands', relays: 'Relays', board: 'Board',
+    dashboard: 'Dashboard', save: 'Save', saved: 'Settings saved.',
+    wifiHint: 'The Wi-Fi network can only be changed from the local network: at heatlatch.local/config or by holding the board’s FLASH button for 5 s. While the Wi-Fi portal is open, the thermostat leaves the cloud until it closes (and keeps controlling the temperature).',
     noReading: 'No sensor reading', readingSensor: 'Reading the sensor…',
+    checkSensor: 'Check the sensor cable. The relays follow what was set for this failure.',
     coolingTo: (v) => `Cooling down to ${v} °C`, heatingTo: (v) => `Heating up to ${v} °C`,
+    waitingToCool: 'Waiting to cool', waitingToHeat: 'Waiting to heat',
     bothDisabled: 'Both controls are disabled', between: 'Between the bands: nothing on',
-    noSensor: 'no sensor', reading: 'reading', sensorOk: 'sensor ok',
-    heatsTo: (v) => `heats up to ${v}°`, coolsFrom: (v) => `cools from ${v}°`,
-    cool: 'Cool', heat: 'Heat', relay: (n) => `Relay ${n}`, relayLower: (n) => `relay ${n}`,
-    off: 'Off', on: 'On', disabled: 'Disabled', waiting: 'Waiting',
-    minOffOf: (s) => `Minimum off time of ${s} s`, disabledInSettings: 'Disabled in the settings',
+    noneEnabled: 'No relay turns on until you enable Cool or Heat.',
+    lastKnown: 'Last known state', noContact: 'no contact', noData: 'no data', noReadingShort: 'no reading',
+    lastReading: (when) => `Last reading, ${when}`,
+    lastReadingOf: (v, when) => `Last reading: ${v} °C ${when}`,
+    ago: (t) => `${t} ago`, agoAt: (t, clock) => `${t} ago, at ${clock}`,
+    yesterdayAt: (clock) => `yesterday at ${clock}`, dateAt: (date, clock) => `${date} at ${clock}`,
+    cool: 'Cool', heat: 'Heat', coolEnabled: 'Cool enabled', heatEnabled: 'Heat enabled',
+    relayLower: (n) => `relay ${n}`, relay: (n) => `Relay ${n}`,
+    off: 'Off', on: 'On', waiting: 'Waiting',
+    onByFault: 'On because the sensor failed', offByFault: 'Off until the sensor is back',
     waitingOther: 'Waiting for the other relay to turn off',
     waitingMinOff: (s) => `Waiting to turn on again (minimum off time of ${s} s)`,
     turnsOnIn: (s) => `Turns on in ${s} s (minimum off time)`, turningOn: 'Turning on…',
     turnsOnAt: 'Turns on at', turnsOffAt: 'Turns off at',
-    signal: (d) => `signal ${d} dBm`, upFor: (t) => `up for ${t}`, justNow: 'just now',
-    lastReset: (r) => `last reset: ${r}`, freeMemory: (kb) => `free memory ${kb} KB`,
+    coolOnAt: 'Cool turns on at', coolOffAt: 'Cool turns off at',
+    heatOnAt: 'Heat turns on at', heatOffAt: 'Heat turns off at', bothOffAt: 'Both turn off at',
+    signal: (d) => `signal ${d} dBm`, upFor: (t) => `up for ${t}`, upLabel: 'Up for', justNow: 'less than 1 min',
+    localAddress: 'Local network address', lastReset: 'Last reset', freeMemory: 'Free memory',
     whenWarm: 'turns on when warm', whenCold: 'turns on when cold', enabled: 'enabled',
     minOff: 'Minimum off time', seconds: 'seconds', onIfSensorFails: 'Turn on if the sensor fails',
-    coolHint: 'Turns on when the water reaches “turns on at” and off when it drops to “turns off at”. The minimum off time protects a compressor or a pump.',
-    heatHint: 'Turns on when the water drops to “turns on at” and off when it rises to “turns off at”. It must turn off no higher than where cooling turns off, so the two are never on together.',
+    minOffHint: 'The minimum off time protects a compressor or a motor.',
+    heatHint: 'It must turn off no higher than where cooling turns off, so the two are never on together.',
     lastHour: 'Last hour', loadingHistory: 'Loading the history…', noRecords: 'No records in the last hour yet.',
     historyForbidden: 'No permission to read the history.', historyFailed: 'The history did not answer just now.',
-    chartLabel: (lo, hi) => `Water temperature in the last hour, from ${lo} to ${hi} °C`,
-    minAgo: '60 min ago', now: 'now',
+    chartLabel: (lo, hi) => `Temperature in the last hour, from ${lo} to ${hi} °C`,
+    minMax: (lo, hi) => `min ${lo} · max ${hi} °C`,
+    minAgo60: '60 min ago', minAgo30: '30 min ago', now: 'now',
+    nowAt: (v) => `now ${v}`, lastAt: (v) => `last ${v}`,
+    bandCool: (on, off) => `cool from ${on} to ${off} °C`, bandHeat: (on, off) => `heat from ${on} to ${off} °C`,
+    temperatureOf: (v) => `temperature ${v} °C`,
     readOnly: 'This account can only watch: it cannot change the settings.',
-    saving: 'Saving…', notSaved: 'Not saved: ', boardAnswered: (r) => `the board answered ${r}.`,
+    noChanges: 'No changes', unsaved: 'Unsaved changes', saving: 'Saving…',
+    checkField: 'Not saved: check the marked field', cannotSave: 'Board disconnected: cannot save right now.',
+    notSaved: 'Not saved: ', boardAnswered: (r) => `the board answered ${r}.`,
     noAnswer: 'The board did not answer: check on the dashboard whether the settings changed.',
     reject: {
-      cool_range: 'for cooling, each temperature goes from 0 to 100 °C, 0.2 to 10 °C apart.',
+      cool_range: 'for cooling, each temperature goes from -50 to 120 °C, 0.2 to 10 °C apart.',
       cool_order: 'for cooling, “turns on at” must be higher than “turns off at”.',
-      heat_range: 'for heating, each temperature goes from 0 to 100 °C, 0.2 to 10 °C apart.',
+      heat_range: 'for heating, each temperature goes from -50 to 120 °C, 0.2 to 10 °C apart.',
       heat_order: 'for heating, “turns on at” must be lower than “turns off at”.',
       min_off: 'the minimum off time goes from 0 to 3600 s.',
       overlap: 'heating must turn off no higher than the temperature where cooling turns off. Otherwise the two fight each other.',
@@ -171,48 +287,60 @@ const TEXT = {
       number: 'some field is not a number.',
       invalid: 'the board did not understand the request.',
     },
-    connecting: 'connecting…', connectingSummary: 'Connecting to the cloud…',
-    awaiting: 'board connected, waiting for its answer…', awaitingSummary: 'Board connected, waiting for its answer…',
-    silent: (s) => `no news from the board for ${s} s`,
-    boardOffline: 'board disconnected', boardOfflineSummary: 'The board is disconnected from the cloud. Waiting for it to come back…',
-    noCloud: 'no connection to the cloud, trying again', noCloudSummary: 'No connection to the cloud, trying again…',
-    closed: (reason) => `session closed (${reason})`, closedSummary: 'Session closed.',
+    connecting: 'Connecting to the cloud…', awaiting: 'Waiting for the board…', notAnswering: 'The board is not answering.',
+    boardOffline: 'The board is disconnected from the cloud. Waiting for it to come back…',
+    noCloud: 'No connection to the cloud, trying again…',
+    closed: (reason) => `Session closed (${reason}).`,
   },
   pt: {
     decimal: ',',
-    waterTemperature: 'Temperatura da água', settings: 'Configurar', relayBands: 'Faixas dos relés',
-    lastHourTemperature: 'Temperatura na última hora', relays: 'Relés', board: 'Placa', dashboard: 'Painel',
-    save: 'Salvar',
-    wifiHint: 'A rede do Wi-Fi só se troca na rede local: em heatlatch.local/config ou segurando o botão FLASH da placa por 5 s. Com o portal do Wi-Fi aberto, o termostato sai da nuvem até ele fechar (e continua controlando a água).',
+    temperature: 'Temperatura', settings: 'Configurar', relayBands: 'Faixas dos relés', relays: 'Relés', board: 'Placa',
+    dashboard: 'Painel', save: 'Salvar', saved: 'Configuração salva.',
+    wifiHint: 'A rede do Wi-Fi só se troca na rede local: em heatlatch.local/config ou segurando o botão FLASH da placa por 5 s. Com o portal do Wi-Fi aberto, o termostato sai da nuvem até ele fechar (e continua controlando a temperatura).',
     noReading: 'Sem leitura do sensor', readingSensor: 'Lendo o sensor…',
+    checkSensor: 'Confira o cabo do sensor. Os relés seguem o que foi configurado para essa falha.',
     coolingTo: (v) => `Esfriando até ${v} °C`, heatingTo: (v) => `Aquecendo até ${v} °C`,
+    waitingToCool: 'Aguardando para esfriar', waitingToHeat: 'Aguardando para aquecer',
     bothDisabled: 'Os dois controles estão desativados', between: 'Entre as faixas: nada ligado',
-    noSensor: 'sem sensor', reading: 'lendo', sensorOk: 'sensor ok',
-    heatsTo: (v) => `aquece até ${v}°`, coolsFrom: (v) => `esfria a partir de ${v}°`,
-    cool: 'Esfriar', heat: 'Aquecer', relay: (n) => `Relé ${n}`, relayLower: (n) => `relé ${n}`,
-    off: 'Desligado', on: 'Ligado', disabled: 'Desativado', waiting: 'Aguardando',
-    minOffOf: (s) => `Espera de ${s} s para religar`, disabledInSettings: 'Desativado na configuração',
+    noneEnabled: 'Nenhum relé liga até você ativar o Esfriar ou o Aquecer.',
+    lastKnown: 'Último estado conhecido', noContact: 'sem contato', noData: 'sem dados', noReadingShort: 'sem leitura',
+    lastReading: (when) => `Última leitura, ${when}`,
+    lastReadingOf: (v, when) => `Última leitura: ${v} °C ${when}`,
+    ago: (t) => `há ${t}`, agoAt: (t, clock) => `há ${t}, às ${clock}`,
+    yesterdayAt: (clock) => `ontem às ${clock}`, dateAt: (date, clock) => `${date} às ${clock}`,
+    cool: 'Esfriar', heat: 'Aquecer', coolEnabled: 'Esfriar ativo', heatEnabled: 'Aquecer ativo',
+    relayLower: (n) => `relé ${n}`, relay: (n) => `Relé ${n}`,
+    off: 'Desligado', on: 'Ligado', waiting: 'Aguardando',
+    onByFault: 'Ligado pela falha do sensor', offByFault: 'Desligado até o sensor voltar',
     waitingOther: 'Aguardando o outro relé desligar',
     waitingMinOff: (s) => `Esperando para religar (espera de ${s} s)`,
     turnsOnIn: (s) => `Liga em ${s} s (espera para religar)`, turningOn: 'Ligando…',
     turnsOnAt: 'Liga em', turnsOffAt: 'Desliga em',
-    signal: (d) => `sinal ${d} dBm`, upFor: (t) => `ligado há ${t}`, justNow: 'agora',
-    lastReset: (r) => `último reinício: ${r}`, freeMemory: (kb) => `memória livre ${kb} KB`,
+    coolOnAt: 'Esfriar liga', coolOffAt: 'Esfriar desliga',
+    heatOnAt: 'Aquecer liga', heatOffAt: 'Aquecer desliga', bothOffAt: 'Os dois desligam',
+    signal: (d) => `sinal ${d} dBm`, upFor: (t) => `ligado há ${t}`, upLabel: 'Ligado há', justNow: 'menos de 1 min',
+    localAddress: 'Endereço na rede local', lastReset: 'Último reinício', freeMemory: 'Memória livre',
     whenWarm: 'liga com calor', whenCold: 'liga com frio', enabled: 'ativo',
     minOff: 'Espera mínima para religar', seconds: 'segundos', onIfSensorFails: 'Ligar se o sensor falhar',
-    coolHint: 'Liga quando a água chega ao “liga em” e desliga quando cai até o “desliga em”. A espera protege compressor ou bomba.',
-    heatHint: 'Liga quando a água cai ao “liga em” e desliga quando sobe até o “desliga em”. Precisa desligar até onde o esfriar desliga, para os dois nunca ligarem juntos.',
+    minOffHint: 'A espera protege compressor ou motor.',
+    heatHint: 'Precisa desligar até onde o esfriar desliga, para os dois nunca ligarem juntos.',
     lastHour: 'Última hora', loadingHistory: 'Carregando o histórico…', noRecords: 'Ainda sem registros na última hora.',
     historyForbidden: 'Sem permissão para ler o histórico.', historyFailed: 'O histórico não respondeu agora.',
-    chartLabel: (lo, hi) => `Temperatura da água na última hora, de ${lo} a ${hi} °C`,
-    minAgo: 'há 60 min', now: 'agora',
+    chartLabel: (lo, hi) => `Temperatura na última hora, de ${lo} a ${hi} °C`,
+    minMax: (lo, hi) => `mín ${lo} · máx ${hi} °C`,
+    minAgo60: 'há 60 min', minAgo30: 'há 30 min', now: 'agora',
+    nowAt: (v) => `agora ${v}`, lastAt: (v) => `última ${v}`,
+    bandCool: (on, off) => `esfriar de ${on} até ${off} °C`, bandHeat: (on, off) => `aquecer de ${on} até ${off} °C`,
+    temperatureOf: (v) => `temperatura ${v} °C`,
     readOnly: 'Esta conta só acompanha: não muda a configuração.',
-    saving: 'Salvando…', notSaved: 'Não salvou: ', boardAnswered: (r) => `a placa respondeu ${r}.`,
+    noChanges: 'Sem alterações', unsaved: 'Alterações não salvas', saving: 'Salvando…',
+    checkField: 'Não salvou: confira o campo marcado', cannotSave: 'Placa desconectada: não dá para salvar agora.',
+    notSaved: 'Não salvou: ', boardAnswered: (r) => `a placa respondeu ${r}.`,
     noAnswer: 'A placa não respondeu: confira no painel se a configuração mudou.',
     reject: {
-      cool_range: 'no esfriar, cada temperatura vai de 0 a 100 °C, com 0,2 a 10 °C entre elas.',
+      cool_range: 'no esfriar, cada temperatura vai de -50 a 120 °C, com 0,2 a 10 °C entre elas.',
       cool_order: 'no esfriar, o “liga em” tem de ser maior que o “desliga em”.',
-      heat_range: 'no aquecer, cada temperatura vai de 0 a 100 °C, com 0,2 a 10 °C entre elas.',
+      heat_range: 'no aquecer, cada temperatura vai de -50 a 120 °C, com 0,2 a 10 °C entre elas.',
       heat_order: 'no aquecer, o “liga em” tem de ser menor que o “desliga em”.',
       min_off: 'a espera para religar vai de 0 a 3600 s.',
       overlap: 'o aquecer tem de desligar até a temperatura em que o esfriar desliga. Senão os dois brigam.',
@@ -220,305 +348,548 @@ const TEXT = {
       number: 'algum campo não é número.',
       invalid: 'a placa não entendeu o pedido.',
     },
-    connecting: 'conectando…', connectingSummary: 'Conectando à nuvem…',
-    awaiting: 'placa conectada, aguardando resposta…', awaitingSummary: 'Placa conectada, aguardando resposta…',
-    silent: (s) => `sem notícias da placa há ${s} s`,
-    boardOffline: 'placa desconectada', boardOfflineSummary: 'A placa está desconectada da nuvem. Esperando ela voltar…',
-    noCloud: 'sem conexão com a nuvem, tentando de novo', noCloudSummary: 'Sem conexão com a nuvem, tentando de novo…',
-    closed: (reason) => `sessão encerrada (${reason})`, closedSummary: 'Sessão encerrada.',
+    connecting: 'Conectando à nuvem…', awaiting: 'Aguardando a placa…', notAnswering: 'A placa não está respondendo.',
+    boardOffline: 'A placa está desconectada da nuvem. Esperando ela voltar…',
+    noCloud: 'Sem conexão com a nuvem, tentando de novo…',
+    closed: (reason) => `Sessão encerrada (${reason}).`,
   },
 };
 // A language tag ("pt-BR", "pt", "en-US", null) -> 'pt' or 'en'.
 const pickLang = (tag) => (typeof tag === 'string' && /^pt(?:[-_]|$)/i.test(tag) ? 'pt' : 'en');
+// The number shown: 24.4 (24,4 in Portuguese), with a true minus sign and never "-0.0".
+const fmt = (L, v) => v.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−').replace('.', L.decimal);
 
-// What the top of the page says, by devui.js's state:
-//   connecting/reconnecting: the tab has not reached the cloud yet (before the WELCOME), nothing is known of the board;
-//   online: the cloud says the board is connected (the WELCOME or the presence event), even before it answers;
+// What the page shows, by devui.js's state:
+//   connecting/reconnecting: the tab has not reached the cloud (before the WELCOME), nothing is known of the board;
+//   online: the cloud says the board is connected (the WELCOME or the presence event), even before it answers. A board
+//   that has just lost its power is still "online" until the cloud misses it, so no text here says it is connected;
 //   offline: the board is not connected to the cloud.
 // L: the texts of the language; s: dev.state; silentS: seconds since the last state, or null with no state of this
-// connection; reason: dev.closeReason.
-// Returns { alert, summary }: the alert is '' when all is well (the board answering through the cloud); the summary
-// is what the dashboard says while there is no state from the board, or null.
-const situation = (L, s, silentS, reason) => {
-  if (s === 'online') {
-    if (silentS === null) return { alert: L.awaiting, summary: L.awaitingSummary };
-    return { alert: silentS > 15 ? L.silent(silentS) : '', summary: null };
-  }
-  if (s === 'offline') return { alert: L.boardOffline, summary: L.boardOfflineSummary };
-  if (s === 'closed') return { alert: L.closed(reason), summary: L.closedSummary };
-  if (s === 'reconnecting') return { alert: L.noCloud, summary: L.noCloudSummary };
-  return { alert: L.connecting, summary: L.connectingSummary };
+// connection; reason: dev.closeReason; waitedS: seconds online without an answer.
+// Returns { live, note, say }. live: the reading is of now; otherwise the dashboard is the last known state. note: the
+// box at the top, only for what is about this tab (ThingFace's own bar already says when the board is offline). say:
+// the sentence in the place of the temperature while there is no state at all.
+const noAnswer = (L, waitedS) => (waitedS > 15 ? L.notAnswering : L.awaiting);
+const situation = (L, s, silentS, reason, waitedS = 0) => {
+  if (s === 'online') return { live: silentS !== null && silentS <= 15, note: '', say: silentS === null ? noAnswer(L, waitedS) : '' };
+  if (s === 'offline') return { live: false, note: '', say: L.boardOffline };
+  if (s === 'closed') return { live: false, note: L.closed(reason), say: '' };
+  if (s === 'reconnecting') return { live: false, note: L.noCloud, say: '' };
+  return { live: false, note: '', say: L.connecting };
 };
 // A "fresh" state is one that came from the board since it (and the tab) reached the cloud this time. The cloud's
 // lastKnown, or a state from before the board or the tab dropped, is not: with it an online board is still "waiting
-// for its answer", not "no news for N s" (the lastKnown may be hours old).
+// for its answer" (the lastKnown may be hours old).
 const freshAfter = (fresh, s) => (s === 'offline' || s === 'reconnecting' || s === 'closed' ? false : fresh);
 // the whole status: e is the last state (or null), receivedAt/now in ms
-const status = (L, s, e, fresh, receivedAt, now, reason) =>
-  situation(L, s, e && fresh ? Math.round((now - receivedAt) / 1000) : null, reason);
-// </testable>
+const status = (L, s, e, fresh, receivedAt, now, reason, waitedS) =>
+  situation(L, s, e && fresh ? Math.max(0, Math.round((now - receivedAt) / 1000)) : null, reason, waitedS);
+// Why the settings cannot be saved now, or '': it goes in the bar next to Save.
+const blocked = (L, s, fresh, reason, waitedS = 0) => {
+  if (s === 'online') return fresh ? '' : noAnswer(L, waitedS);
+  if (s === 'offline') return L.cannotSave;
+  return s === 'closed' ? L.closed(reason) : s === 'reconnecting' ? L.noCloud : L.connecting;
+};
 
-let lang = pickLang(navigator.language), L = TEXT[lang];
-// 24.4 (24,4 in Portuguese); "whole" drops the ".0" (the ruler's labels)
-const g = (v, whole) => (whole && v === Math.floor(v) ? v.toFixed(0) : v.toFixed(1)).replace('.', L.decimal);
-const C = ['cool', 'heat'];
-let e = null, receivedAt = 0, editing = false;
-
-const uptime = (s) => {
+// The dates and times: the account's locale (when it is one of the page's languages) and time zone, on 24 hours.
+const dateFormat = (L, locale, timeZone, options) => {
+  const own = L.decimal === ',' ? 'pt-BR' : 'en';
+  const tag = typeof locale === 'string' && locale.slice(0, 2).toLowerCase() === own.slice(0, 2) ? locale.replace('_', '-') : own;
+  for (const [t, z] of [[tag, timeZone], [own, timeZone], [own, undefined]]) {
+    try { return new Intl.DateTimeFormat(t, { ...options, timeZone: z || undefined }); } catch { /* not known here: the next */ }
+  }
+};
+const clockOf = (L, at, locale, timeZone) =>
+  dateFormat(L, locale, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+const duration = (L, s) => {
   const m = Math.floor(s / 60);
   if (m < 1) return L.justNow;
   if (m < 60) return `${m} min`;
   if (m < 1440) return `${Math.floor(m / 60)} h ${m % 60} min`;
   return `${Math.floor(m / 1440)} d ${Math.floor(m / 60) % 24} h`;
 };
-
-const summary = () => {
-  if (e.sensor === 'fault') return [L.noReading, 'var(--cf2a3a3)'];
-  if (e.temperature === null) return [L.readingSensor, 'var(--c9aa5af)'];
-  if (e.cool.relay) return [L.coolingTo(g(e.cool.off_at)), 'var(--c7fc0ff)'];
-  if (e.heat.relay) return [L.heatingTo(g(e.heat.off_at)), 'var(--cffb57a)'];
-  if (!e.cool.enabled && !e.heat.enabled) return [L.bothDisabled, 'var(--c9aa5af)'];
-  return [L.between, 'var(--c9aa5af)'];
-};
-
-// the ruler: the heating band (orange), the cooling band (blue) and the temperature
-const ruler = () => {
-  const r = $('ruler'), h = e.heat, c = e.cool, t = e.temperature;
-  // the sensor's state at the top of the card; with no control enabled, the card shows only that
-  const [dot, text] = e.sensor === 'fault' ? ['var(--cf07a7a)', L.noSensor] : t === null ? ['var(--c8d98a3)', L.reading] : ['var(--c5bd28c)', L.sensorOk];
-  const sensor = `<div class="sensor"><span class="chip"><span class="dot" style="background:${dot}"></span>${text}</span></div>`;
-  r.hidden = false;
-  if (!h.enabled && !c.enabled) { r.innerHTML = sensor; return; }
-  const marks = [];
-  if (h.enabled) marks.push(h.on_at, h.off_at);
-  if (c.enabled) marks.push(c.off_at, c.on_at);
-  const all = t !== null ? [...marks, t] : marks;
-  const lo = Math.floor((Math.min(...all) - 2.5) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2.5) / 5) * 5;
-  const pos = (v) => (v - lo) / (hi - lo) * 100;
-  let html = sensor + '<div class="track"><div class="bg"></div>';
-  if (h.enabled) html += `<div style="left:${pos(h.on_at)}%;width:${pos(h.off_at) - pos(h.on_at)}%;background:var(--cffa95e);opacity:.55"></div>`;
-  if (c.enabled) html += `<div style="left:${pos(c.off_at)}%;width:${pos(c.on_at) - pos(c.off_at)}%;background:var(--c4c9bf0);opacity:.6"></div>`;
-  if (t !== null) html += `<div class="mark" style="left:${pos(t)}%"></div>`;
-  html += `</div><div class="scale"><span class="start">${g(lo, 1)}°</span>`;
-  let last = 0;  // labels without overlapping (8 % apart)
-  for (const v of marks.sort((a, b) => a - b)) {
-    const p = pos(v);
-    if (p - last < 8 || 100 - p < 8) continue;
-    html += `<span style="left:${p}%">${g(v, 1)}°</span>`;
-    last = p;
+// "20 min ago" (with the clock: "20 min ago, at 14:12"), "yesterday at 14:12", "Dec 22 at 14:12" (22/12 in Portuguese): by the days of the
+// account's time zone, not by 24 hours.
+const when = (L, at, now, locale, timeZone, withClock) => {
+  const calendar = (t) => {
+    const p = {};
+    for (const x of dateFormat(TEXT.en, 'en', timeZone, { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(t)) p[x.type] = +x.value;
+    return { year: p.year, day: Date.UTC(p.year, p.month - 1, p.day) / 864e5 };
+  };
+  const a = calendar(at), b = calendar(now), clock = clockOf(L, at, locale, timeZone);
+  if (b.day <= a.day) {
+    const t = now - at < 60e3 ? L.justNow : duration(L, (now - at) / 1000);
+    return withClock ? L.agoAt(t, clock) : L.ago(t);
   }
-  html += `<span class="end">${g(hi, 1)}°</span></div><div class="legend">`;
-  if (h.enabled) html += `<span><i style="background:var(--cffa95e)"></i>${L.heatsTo(g(h.off_at, 1))}</span>`;
-  if (c.enabled) html += `<span><i style="background:var(--c4c9bf0)"></i>${L.coolsFrom(g(c.on_at, 1))}</span>`;
-  r.innerHTML = html + '</div>';
+  if (b.day - a.day === 1) return L.yesterdayAt(clock);
+  const date = { ...(L.decimal === ',' ? { day: '2-digit', month: '2-digit' } : { day: 'numeric', month: 'short' }), ...(a.year !== b.year && { year: 'numeric' }) };
+  return L.dateAt(dateFormat(L, locale, timeZone, date).format(at), clock);
 };
 
-// wait_s of the state, counted down since it arrived (the state comes every 5 s or at every change)
-const waitLeft = (c) => typeof c.wait_s === 'number' ? Math.max(0, Math.ceil(c.wait_s - (Date.now() - receivedAt) / 1000)) : null;
-const card = (i) => {
-  const c = e[C[i]], cold = i === 0;
-  if (!c.enabled) return '';  // a disabled control does not show on the dashboard, only in the settings
-  let border = '', pill = '', label = L.off, note = L.minOffOf(c.min_off_s);
-  if (c.state === 'on') {
-    border = pill = cold ? ' on-c' : ' on-h'; label = L.on;
-    note = cold ? L.coolingTo(g(c.off_at)) : L.heatingTo(g(c.off_at));
-  } else if (c.state === 'disabled') {
-    pill = ' dis'; label = L.disabled; note = L.disabledInSettings;
-  } else if (c.state === 'waiting') {
-    // the same rule as the local page's card: the other relay on; otherwise "Turns on in N s" while wait_s > 0
-    label = L.waiting;
-    const w = waitLeft(c);
-    note = e[C[1 - i]].relay ? L.waitingOther
-      : w === null ? L.waitingMinOff(c.min_off_s)
-      : w > 0 ? L.turnsOnIn(w) : L.turningOn;
+// The sentence under the temperature, with the board answering: [icon, text key, value].
+const summary = (e) => {
+  if (e.sensor === 'fault') return ['', 'noReading'];
+  if (typeof e.temperature !== 'number') return ['', 'readingSensor'];
+  if (e.cool.relay) return ['cool', 'coolingTo', e.cool.off_at];
+  if (e.heat.relay) return ['heat', 'heatingTo', e.heat.off_at];
+  if (e.cool.state === 'waiting') return ['clock', 'waitingToCool'];
+  if (e.heat.state === 'waiting') return ['clock', 'waitingToHeat'];
+  return ['', e.cool.enabled || e.heat.enabled ? 'between' : 'bothDisabled'];
+};
+
+// The limits drawn on the chart, from the highest to the lowest: those of the enabled controls. Both turning off at
+// the same temperature (as shown) is one label.
+const limitsOf = (cool, heat) => {
+  const same = cool.enabled && heat.enabled && cool.off_at.toFixed(1) === heat.off_at.toFixed(1);
+  const list = [];
+  if (cool.enabled) list.push({ v: cool.on_at, key: 'coolOnAt' }, { v: cool.off_at, key: same ? 'bothOffAt' : 'coolOffAt' });
+  if (heat.enabled) list.push(...(same ? [] : [{ v: heat.off_at, key: 'heatOffAt' }]), { v: heat.on_at, key: 'heatOnAt' });
+  return list;
+};
+// The scale of the chart: from the lowest to the highest value (readings and limits), with 1 °C to spare.
+const scaleOf = (values) => ({ lo: Math.min(...values) - 1, hi: Math.max(...values) + 1 });
+// The labels at the side of the chart: ys, from top to bottom in px, moved as little as possible so that they are at
+// least gap px apart and inside the height.
+const placeLabels = (ys, height, gap = 18) => {
+  const groups = [];
+  ys.forEach((y, i) => {
+    groups.push({ sum: y - i * gap, n: 1 });
+    for (let k = groups.length - 1; k > 0 && groups[k].sum / groups[k].n < groups[k - 1].sum / groups[k - 1].n; k--) {
+      const last = groups.pop();
+      groups[k - 1].sum += last.sum; groups[k - 1].n += last.n;
+    }
+  });
+  const room = Math.max(0, height - (ys.length - 1) * gap);
+  return groups.flatMap((g) => Array(g.n).fill(Math.min(room, Math.max(0, g.sum / g.n)))).map((y, i) => y + i * gap);
+};
+
+// The ruler of the settings, in % of the track. bands: { cool: [a, b], heat: [a, b] } (only the enabled ones); t: the
+// temperature, or null. To spare on each side: the largest of 2 °C and 25% of the interval (30% when a number is as long
+// as "−18.4" or "120.0", so that it stays inside the lane on a phone). The number of a limit less than 18% from the
+// temperature's mark goes to 8 px past it, and never closer than 6 px to its band: the furthest of the places given.
+const rulerOf = (bands, t) => {
+  const all = [...Object.values(bands).flat(), ...(t === null ? [] : [t])];
+  const lo = Math.min(...all), hi = Math.max(...all), spare = Math.max(2, (hi - lo) * (lo <= -9.95 || hi >= 99.95 ? 0.3 : 0.25));
+  const pos = (v) => ((v - lo + spare) / (hi - lo + 2 * spare)) * 100;
+  const mark = t === null ? null : pos(t);
+  const lanes = {};
+  for (const [k, band] of Object.entries(bands)) {
+    const low = Math.min(...band), high = Math.max(...band), l = pos(low), r = pos(high);
+    const nearL = mark !== null && mark > l - 18 && mark < l + 2, nearR = mark !== null && mark > r - 2 && mark < r + 18;
+    lanes[k] = { low, high, left: l, width: r - l, lowRight: [[100 - l, 6], ...(nearL ? [[100 - mark, 8]] : [])], highLeft: [[r, 6], ...(nearR ? [[mark, 8]] : [])] };
   }
-  return `<article class="card${border}"><div class="head"><div class="ident"><span class="ico ${cold ? 'c' : 'h'}">${cold ? COLD : HOT}</span><div class="name"><b>${cold ? L.cool : L.heat}</b><small>${L.relay(i + 1)}</small></div></div><span class="pill${pill}">${label}</span></div><div class="two"><div class="val"><span>${L.turnsOnAt}</span><b>${g(c.on_at)} °C</b></div><div class="val"><span>${L.turnsOffAt}</span><b>${g(c.off_at)} °C</b></div></div><span class="note">${note}</span></article>`;
+  return { mark, lanes };
 };
 
-const dashboard = () => {
-  $('t').textContent = e.temperature !== null && e.sensor !== 'fault' ? g(e.temperature) : '--';
-  const [sentence, color] = summary();
-  $('summary').textContent = sentence; $('summary').style.color = color;
-  ruler();
-  chart();
-  $('relays').innerHTML = card(0) + card(1);
-  $('rssi').textContent = `Wi-Fi · ${e.wifi_rssi} dBm`;
-  // the IP opens the board's local page in a new tab; only an IPv4, which goes into the href
-  const ip = typeof e.ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(e.ip) ? e.ip : '';
-  $('ip').hidden = !ip;
-  if (ip) { $('ip').href = `http://${ip}/`; $('ip').textContent = `· ${ip}`; }
-  $('network').textContent = L.signal(e.wifi_rssi);
-  $('up').textContent = L.upFor(uptime(e.uptime_s));
-  $('reset').textContent = L.lastReset(`${e.reset_reason}${e.reset_detail ? ` (${e.reset_detail})` : ''}`);
-  $('heap').textContent = L.freeMemory((e.heap / 1024).toFixed(1).replace('.', L.decimal));
+// The field a rejection points to ('' = none: the whole text goes in the bar). v: the values sent.
+const FIELDS = ['c_on', 'c_off', 'c_min_off', 'h_on', 'h_off', 'h_min_off'];
+const rejectField = (code, v) => {
+  const at = { cool_range: 'c_on', cool_order: 'c_on', heat_range: 'h_on', heat_order: 'h_on', overlap: 'h_off', both_on_fault: 'h_fail' };
+  if (Object.hasOwn(at, code)) return at[code];
+  if (code === 'min_off') return Number(v.c_min_off) > 3600 ? 'c_min_off' : 'h_min_off';
+  if (code !== 'number') return '';
+  return FIELDS.find((n) => {
+    const x = Number(v[n]);
+    return v[n].trim() === '' || !Number.isFinite(x) || (n.endsWith('min_off') && (!Number.isInteger(x) || x < 0 || x > 65535));
+  }) || '';
 };
+// </testable>
 
-// the settings: the same fields as the board's /config (prefix c = cool, h = heat). The texts come from data-t
-// attributes, so that a change of language does not rebuild the form (and wipe what is being typed).
-const fields = (i) => {
-  const cold = i === 0, p = cold ? 'c' : 'h', color = cold ? 'var(--c4c9bf0)' : 'var(--ce8873d)';
-  const num = (n, key, step, max, unit) => `<label class="field-label"><span data-t="${key}"></span><span class="field"><input type="number" name="${p}_${n}" step="${step}" min="0" max="${max}" required><span${unit === '°C' ? '>°C' : ` data-t="${unit}">`}</span></span></label>`;
-  return `<fieldset><legend class="sr"><span data-t="${cold ? 'cool' : 'heat'}"></span>, <span data-t-relay-lower="${i + 1}"></span></legend><div class="head"><div class="ident"><span class="ico ${p}">${cold ? COLD : HOT}</span><div class="name"><b data-t="${cold ? 'cool' : 'heat'}"></b><small><span data-t-relay="${i + 1}"></span> · <span data-t="${cold ? 'whenWarm' : 'whenCold'}"></span></small></div></div><label class="toggle"><span data-t="enabled"></span> <input class="switch ${p}" type="checkbox" name="${p}_enabled"></label></div><div class="two">${num('on', 'turnsOnAt', '0.1', 100, '°C')}${num('off', 'turnsOffAt', '0.1', 100, '°C')}</div>${num('min_off', 'minOff', '1', 3600, 'seconds')}<label class="check"><input type="checkbox" name="${p}_fail" style="accent-color:${color}"><span data-t="onIfSensorFails"></span></label><p class="hint" data-t="${cold ? 'coolHint' : 'heatHint'}"></p></fieldset>`;
+let lang = pickLang(navigator.language), L = TEXT[lang];
+const C = ['cool', 'heat'], P = { cool: 'c', heat: 'h' };
+const g = (v) => fmt(L, v);
+let dev = null, e = null, receivedAt = 0, fresh = false, live = false;
+let lastValid = null;  // the last good reading known: { t, v }, from the board's states or from the history
+
+// The page is updated in place, and only where something changed: nothing with the focus, open or being typed is rebuilt.
+const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const show = (el, on) => { if (el.hasAttribute('hidden') === on) el.toggleAttribute('hidden', !on); };  // an SVG has no .hidden
+const attr = (el, name, value) => {
+  if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); } else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+};
+const html = (el, text) => { if (el.shown !== text) { el.shown = text; el.innerHTML = text; } };  // only for what this page builds from numbers
+const icon = (name, cls) => `<svg class="hl-i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+$('relays').insertAdjacentHTML('beforeend', C.map((k, i) => `<div class="hl-relay" id="${k}"><span class="hl-ico">${icon(k, 'hl-' + k)}</span><div><div class="hl-head"><h2 class="tf-heading"><span data-t="${k}"></span> <span>· <span data-t-relay-lower="${i + 1}"></span></span></h2><span class="tf-badge" id="${k}-badge">${icon('clock', 'hl-i14')}<span id="${k}-state"></span></span></div><p class="hl-small" id="${k}-note"></p><div class="hl-lims"><span><span data-t="turnsOnAt"></span> <b id="${k}-on"></b></span><span><span data-t="turnsOffAt"></span> <b id="${k}-off"></b></span></div></div></div>`).join(''));
+
+// The settings: the same fields as the board's /config (prefix c = cool, h = heat).
+const fields = (k, i) => {
+  const p = P[k];
+  const num = (n, key, step, min, max, unit) => `<div class="tf-field"><label class="tf-label" for="${p}_${n}" data-t="${key}"></label><div class="hl-unit"><input class="tf-input${unit === '°C' ? '' : ' hl-sec'}" type="number"${unit === '°C' ? '' : ' inputmode="numeric"'} id="${p}_${n}" name="${p}_${n}" step="${step}" min="${min}" max="${max}" autocomplete="off"><span aria-hidden="true"${unit === '°C' ? '>°C' : ` data-t="${unit}">`}</span></div></div>`;
+  return `<section class="tf-card"><div class="hl-ident"><span class="hl-ico">${icon(k, 'hl-' + k)}</span><div><h2 class="tf-heading" data-t="${k}"></h2><p class="tf-muted"><span data-t-relay="${i + 1}"></span> · <span data-t="${k === 'cool' ? 'whenWarm' : 'whenCold'}"></span></p></div><label for="${p}_enabled" data-t="enabled"></label><input class="tf-switch" type="checkbox" role="switch" id="${p}_enabled" name="${p}_enabled" data-t-aria="${k}Enabled"></div>`
+    + `<div class="hl-set" id="${p}-set"><div class="hl-group"><div class="hl-two">${num('on', 'turnsOnAt', '0.1', -50, 120, '°C')}${num('off', 'turnsOffAt', '0.1', -50, 120, '°C')}</div><p class="tf-error" id="${p}-e-band" hidden></p>${k === 'heat' ? '<p class="tf-muted" id="h-hint" data-t="heatHint"></p>' : ''}</div>`
+    + `<div class="hl-group">${num('min_off', 'minOff', '1', 0, 3600, 'seconds')}<p class="tf-error" id="${p}-e-wait" hidden></p>${k === 'cool' ? '<p class="tf-muted" data-t="minOffHint"></p>' : ''}</div>`
+    + `<div class="hl-fail"><div><label for="${p}_fail" data-t="onIfSensorFails"></label><input class="tf-switch" type="checkbox" role="switch" id="${p}_fail" name="${p}_fail"></div><p class="tf-error" id="${p}-e-fail" hidden></p></div></div></section>`;
 };
 const f = $('f');
-f.insertAdjacentHTML('afterbegin', fields(0) + fields(1));
-const fill = () => {
-  if (!e || editing) return;
-  for (const [p, c] of [['c', e.cool], ['h', e.heat]]) {
-    f[p + '_enabled'].checked = c.enabled; f[p + '_fail'].checked = c.on_if_sensor_fails;
-    f[p + '_on'].value = c.on_at.toFixed(1); f[p + '_off'].value = c.off_at.toFixed(1); f[p + '_min_off'].value = c.min_off_s;
-  }
-};
-f.addEventListener('input', () => { editing = true; });
-const notice = (kind, text) => {
-  const a = $('notice');
-  a.hidden = !kind;
-  if (!kind) return;
-  a.className = 'notice ' + kind;
-  a.setAttribute('role', kind === 'err' ? 'alert' : 'status');
-  a.innerHTML = (kind === 'ok' ? OK : kind === 'err' ? ERROR : '') + '<span></span>';
-  a.lastChild.textContent = text;
-};
+$('bands').insertAdjacentHTML('beforebegin', fields('cool', 0));
+$('bands').insertAdjacentHTML('afterend', fields('heat', 1));
 
 // the fixed texts of the page, in the current language
 const localize = () => {
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = L[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-t]')) put(el, L[el.dataset.t]);
   for (const el of document.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', L[el.dataset.tAria]);
   for (const el of document.querySelectorAll('[data-t-title]')) el.title = L[el.dataset.tTitle];
-  for (const el of document.querySelectorAll('[data-t-relay]')) el.textContent = L.relay(el.dataset.tRelay);
-  for (const el of document.querySelectorAll('[data-t-relay-lower]')) el.textContent = L.relayLower(el.dataset.tRelayLower);
+  for (const el of document.querySelectorAll('[data-t-relay]')) put(el, L.relay(el.dataset.tRelay));
+  for (const el of document.querySelectorAll('[data-t-relay-lower]')) put(el, L.relayLower(el.dataset.tRelayLower));
 };
-localize();
-$('summary').textContent = L.connectingSummary;
 
-// The theme: what the user chose in ThingFace. On mounting, the #theme= of the fragment (the script in the <head>);
-// after that, dev.user.theme (light|dark, with Automatic already resolved) and the changes through dev.on('user').
-// The system's only without either: it follows the operating system, not the choice in ThingFace.
-const systemLight = matchMedia('(prefers-color-scheme: light)');
-const themeFragment = document.documentElement.dataset.themeFragment;
-const theme = (u) => {
-  const t = u && (u.theme === 'light' || u.theme === 'dark') ? u.theme
-    : themeFragment || (systemLight.matches ? 'light' : 'dark');
-  document.documentElement.dataset.theme = t;
+// ---- the dashboard ----
+const moment = (at, withClock) => when(L, at, Date.now(), dev.user.locale, dev.user.timeZone, withClock);
+const hero = (st) => {
+  const fault = e && e.sensor === 'fault', known = e && !fault && typeof e.temperature === 'number';
+  let name = '', text;
+  if (!e) text = st.say;
+  else if (known && !live) text = L.lastReading(moment(receivedAt, false));
+  else if (fault || !live) text = lastValid ? L.lastReadingOf(g(lastValid.v), moment(lastValid.t, true)) : live ? '' : L.noReading;
+  else {
+    const [i, key, v] = summary(e);
+    name = i; text = typeof L[key] === 'function' ? L[key](g(v)) : L[key];
+  }
+  show($('num'), !!e || !st.say);
+  put($('t'), known ? g(e.temperature) : '--');
+  $('num').classList.toggle('hl-quiet', !live || !known);
+  $('say').classList.toggle('hl-quiet', !!e && !name);
+  $('hero').classList.toggle('hl-empty', !e);
+  show($('say'), !!text);
+  put($('summary'), text);
+  show($('say-icon'), !!name);
+  if (name) {
+    attr($('say-icon').firstElementChild, 'href', '#i-' + name);
+    attr($('say-icon'), 'class', `hl-i hl-i18 ${name === 'clock' ? 'hl-quiet' : 'hl-' + name}`);
+  }
 };
-const dev = await connect();
-// the language: the account's (dev.user.locale); with none, the browser's
-const language = (u) => {
-  const next = pickLang(u && typeof u.locale === 'string' ? u.locale : navigator.language);
-  if (next === lang) return;
-  lang = next; L = TEXT[lang];
-  localize();
-  if (e) dashboard(); else chart();
-  channel();
+
+// wait_s of the state, counted down since it arrived (the state comes every 5 s or at every change)
+const waitLeft = (c) => typeof c.wait_s === 'number' ? Math.max(0, Math.ceil(c.wait_s - (Date.now() - receivedAt) / 1000)) : null;
+const relay = (k) => {
+  const c = e[k], waiting = c.state === 'waiting';
+  show($(k), c.enabled);  // a disabled control does not show on the dashboard, only in the settings
+  if (!c.enabled) return;
+  put($(k + '-state'), c.relay ? L.on : waiting ? L.waiting : L.off);
+  attr($(k + '-badge'), 'class', 'tf-badge' + (c.relay ? (live ? ' hl-on' : ' hl-was-on') : waiting ? ' hl-wait' : ''));
+  show($(k + '-badge').firstElementChild, waiting && !c.relay);
+  let note = '';
+  if (waiting) {
+    // the same rule as the local page: the other relay on; otherwise "Turns on in N s" while wait_s > 0
+    const w = waitLeft(c);
+    if (live) note = e[k === 'cool' ? 'heat' : 'cool'].relay ? L.waitingOther : w === null ? L.waitingMinOff(c.min_off_s) : w > 0 ? L.turnsOnIn(w) : L.turningOn;
+  } else if (e.sensor === 'fault' && c.relay === c.on_if_sensor_fails) note = c.relay ? L.onByFault : L.offByFault;
+  show($(k + '-note'), !!note);
+  put($(k + '-note'), note);
+  put($(k + '-on'), `${g(c.on_at)} °C`);
+  put($(k + '-off'), `${g(c.off_at)} °C`);
 };
-let fresh = false;
-const channel = () => {
-  const s = dev.state;
-  fresh = freshAfter(fresh, s);
-  const st = status(L, s, e, fresh, receivedAt, Date.now(), dev.closeReason);
-  $('alert').textContent = st.alert;  // textContent: the reason comes from the cloud
-  $('alert').hidden = !st.alert;
-  if (!e && st.summary) $('summary').textContent = st.summary;
-  $('save').disabled = s !== 'online' || !e || !dev.user.canSend;
+const board = () => {
+  const rssi = `${String(e.wifi_rssi).replace('-', '−')} dBm`, up = duration(L, e.uptime_s);
+  // when it takes two lines, it breaks at the dot
+  put($('brief'), live ? `Wi-Fi ${rssi} · ${L.upFor(up).replaceAll(' ', '\u00a0')}` : L.noContact);
+  $('brief').classList.toggle('hl-brief', live);
+  $('row-wifi').classList.toggle('hl-more', live);
+  show($('row-up'), live);
+  put($('rssi'), rssi);
+  put($('up'), up);
+  // the IP opens the board's local page in a new tab; only an IPv4, which goes into the href
+  const ip = typeof e.ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(e.ip) ? e.ip : '';
+  show($('row-ip'), !!ip);
+  if (ip) { attr($('ip'), 'href', `http://${ip}/`); put($('ip'), ip); }
+  put($('reset'), `${e.reset_reason}${e.reset_detail ? ` (${e.reset_detail})` : ''}`);
+  put($('heap'), `${(e.heap / 1024).toFixed(1).replace('.', L.decimal)} KB`);
+  put($('network'), L.signal(String(e.wifi_rssi).replace('-', '−')));
 };
-const arrived = (m, at = Date.now(), fromBoard = true) => {
-  if (!m || typeof m !== 'object' || !m.cool || !m.heat) return;
-  e = m; receivedAt = at; if (fromBoard) fresh = true;
-  dashboard(); fill(); channel();
-};
+
 // The chart of the last hour: the records of the product's "temperature" table (the board writes one every 5 min),
-// read through dev.db with the session of whoever opened the page, plus the current reading as the last point. The
-// -127 values (no sensor) are left out. It reads again every 5 min.
+// read through dev.db with the session of whoever opened the page, plus the last reading the page got. It reads again
+// every 5 min. The values of -127 (no sensor) are left out.
 const HOUR_MS = 3600e3;
-let series = null, seriesError = '';
+let series = null, seriesError = '', points = [], scale = null, picked = null;
+const wide = matchMedia('(min-width: 800px)');
+const readings = (r) => (r && Array.isArray(r.records) ? r.records : [])
+  .map((x) => ({ t: Date.parse(x.ts), v: x.value }))
+  .filter((p) => Number.isFinite(p.t) && typeof p.v === 'number' && Number.isFinite(p.v) && p.v > -100);
+const seen = (p) => { if (p && (!lastValid || p.t > lastValid.t)) lastValid = p; };
 const loadSeries = async () => {
   try {
+    const table = dev.db.table('temperature');
     const since = new Date(Date.now() - HOUR_MS).toISOString();
-    const r = await dev.db.table('temperature').find({ filter: { ts: { gte: since } }, sort: { ts: 1 }, limit: 100 });
-    series = (r && Array.isArray(r.records) ? r.records : [])
-      .map((x) => ({ t: Date.parse(x.ts), v: x.value }))
-      .filter((p) => Number.isFinite(p.t) && typeof p.v === 'number' && Number.isFinite(p.v) && p.v > -100);
+    series = readings(await table.find({ filter: { ts: { gte: since } }, sort: { ts: 1 }, limit: 100 }));
     seriesError = '';
+    // nothing in the last hour: the last record says when the sensor was last read
+    seen(series.length ? series[series.length - 1] : readings(await table.find({ sort: { ts: -1 }, limit: 1 }))[0]);
   } catch (x) {
-    seriesError = x && x.code === 'FORBIDDEN' ? 'historyForbidden' : 'historyFailed';
+    // NOT_FOUND: the table does not exist yet (a board out of a product, or the first use)
+    seriesError = x && x.code === 'NOT_FOUND' ? '' : x && x.code === 'FORBIDDEN' ? 'historyForbidden' : 'historyFailed';
+    if (!seriesError) series = [];
   }
-  chart();
+  render();
 };
+const xOf = (t, start) => Math.min(100, Math.max(0, ((t - start) / HOUR_MS) * 100));
+const yOf = (v) => ((scale.hi - v) / (scale.hi - scale.lo)) * 100;
 const chart = () => {
-  const el = $('chart');
-  el.hidden = false;
-  const now = Date.now(), start = now - HOUR_MS;
-  const pts = (series || []).filter((p) => p.t >= start && p.t <= now);
-  if (e && e.sensor !== 'fault' && typeof e.temperature === 'number') pts.push({ t: now, v: e.temperature });
-  const title = `<div class="axis"><span>${L.lastHour}</span></div>`;
-  if (pts.length < 2) {
-    el.innerHTML = title + `<p class="note" style="margin:0">${seriesError ? L[seriesError] : series === null ? L.loadingHistory : L.noRecords}</p>`;
+  const now = Date.now(), start = now - HOUR_MS, good = e && e.sensor !== 'fault' && typeof e.temperature === 'number';
+  points = (series || []).filter((p) => p.t >= start && p.t <= now);
+  // "now" only with the board answering; otherwise the last reading the page got, at its own time
+  if (live && good) points.push({ t: now, v: e.temperature });
+  else if (lastValid && lastValid.t >= start && lastValid.t <= now && (!points.length || lastValid.t > points[points.length - 1].t)) points.push(lastValid);
+  const ok = points.length > 1;
+  show($('chart'), ok); show($('no-chart'), !ok);
+  show($('last'), ok || !!e);  // with nothing known of the board, an empty chart says nothing
+  if (!ok) {
+    put($('no-chart'), seriesError ? L[seriesError] : series === null ? L.loadingHistory : L.noRecords);
+    put($('read'), '');
     return;
   }
-  const vs = pts.map((p) => p.v);
-  // the configured limits: the "on" and the "off" of each enabled control, dashed; the upper one in orange and the
-  // lower one in blue
-  const limits = [];
+  const limits = e ? limitsOf(e.cool, e.heat) : [], vs = points.map((p) => p.v);
+  scale = scaleOf([...vs, ...limits.map((l) => l.v)]);
+  const n = (v) => v.toFixed(2);
+  let svg = '';
+  for (const k of C) if (e && e[k].enabled) {
+    const a = yOf(Math.max(e[k].on_at, e[k].off_at)), b = yOf(Math.min(e[k].on_at, e[k].off_at)), cls = P[k];
+    svg += `<rect class="${cls}" x="0" width="100" y="${n(a)}" height="${n(b - a)}"/>`
+      + [a, b].map((y) => `<line class="${cls}" x1="0" x2="100" y1="${n(y)}" y2="${n(y)}" vector-effect="non-scaling-stroke"/>`).join('');
+  }
+  svg += `<polyline points="${points.map((p) => `${n(xOf(p.t, start))},${n(yOf(p.v))}`).join(' ')}" vector-effect="non-scaling-stroke"/>`;
+  const end = points[points.length - 1], ex = xOf(end.t, start), gap = now - end.t >= 60e3;
+  html($('draw'), `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>`
+    + (gap ? `<div class="hl-gap" style="left:${n(ex)}%">${ex <= 75 ? (live && e.sensor === 'fault' ? L.noReadingShort : L.noData) : ''}</div>` : '')
+    + `<span class="hl-dot${live && good ? '' : ' old'}" style="left:${n(ex)}%;top:${n(yOf(end.v))}%"></span>`);
+  // the labels of the limits, with a dash to the line when they had to move
+  const height = wide.matches ? 272 : 168, ys = limits.map((l) => (yOf(l.v) / 100) * height), at = placeLabels(ys, height);
+  show($('gut'), limits.length > 0); show($('gut-axis'), limits.length > 0);
+  html($('gut'), limits.map((l, i) => {
+    const d = at[i] - ys[i];
+    return (Math.abs(d) > 0.5 ? `<svg style="top:${ys[i].toFixed(1)}px" height="1"><line x1="0" x2="7" y1="0" y2="${d.toFixed(1)}"/></svg>` : '')
+      + `<span style="top:${at[i].toFixed(1)}px"><span class="hl-name">${L[l.key]} </span>${g(l.v)}</span>`;
+  }).join(''));
+  attr($('plot'), 'aria-label', L.chartLabel(g(Math.min(...vs)), g(Math.max(...vs))));
+  attr($('plot'), 'aria-valuemax', String(points.length - 1));
+  pick(start);
+};
+// the reading under the pointer, the finger or the arrow keys: its time and value go in the place of min and max
+const pick = (start = Date.now() - HOUR_MS) => {
+  if (!points.length || !scale) return;
+  let i = points.length - 1;
+  if (picked !== null) points.forEach((p, k) => { if (Math.abs(p.t - picked) < Math.abs(points[i].t - picked)) i = k; });
+  const p = points[i], vs = points.map((q) => q.v), on = picked !== null;
+  const said = `${clockOf(L, p.t, dev.user.locale, dev.user.timeZone)} · ${g(p.v)} °C`;
+  show($('cross'), on); show($('ring'), on);
+  if (on) {
+    $('cross').style.left = $('ring').style.left = `${xOf(p.t, start)}%`;
+    $('ring').style.top = `${yOf(p.v)}%`;
+  }
+  put($('read'), on ? said : L.minMax(g(Math.min(...vs)), g(Math.max(...vs))));
+  attr($('plot'), 'aria-valuenow', String(i));
+  attr($('plot'), 'aria-valuetext', said);
+  return i;
+};
+const plot = $('plot');
+const point = (ev) => {
+  const r = plot.getBoundingClientRect();
+  picked = Date.now() - HOUR_MS * (1 - (ev.clientX - r.left) / r.width);
+  picked = points[pick()].t;
+  pick();
+};
+plot.addEventListener('pointermove', point);
+plot.addEventListener('pointerdown', point);
+const unpick = () => { if (picked !== null) { picked = null; pick(); } };
+plot.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') unpick(); });
+plot.addEventListener('blur', unpick);
+document.addEventListener('pointerdown', (ev) => { if (!plot.contains(ev.target)) unpick(); });
+plot.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { unpick(); return; }
+  const last = points.length - 1, i = pick();
+  const to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, Home: 0, End: last }[ev.key];
+  if (to === undefined) return;
+  ev.preventDefault();
+  picked = points[Math.min(last, Math.max(0, to))].t;
+  pick();
+});
+
+const dashboard = (st) => {
+  put($('note'), st.note);  // textContent: the reason comes from the cloud
+  show($('note'), !!st.note);
+  show($('fault'), live && e.sensor === 'fault');
+  hero(st);
+  chart();
+  show($('side'), !!e);
+  if (!e) return;
+  const any = e.cool.enabled || e.heat.enabled;
+  show($('relays'), any); show($('first-use'), !any);
+  show($('go-config-first'), dev.user.canSend);
+  show($('last-known'), !live);
+  C.forEach(relay);
+  board();
+};
+
+// ---- the settings ----
+let base = null, saving = false, refusal = null;  // refusal: { code, field } or { text: (L) => ... }
+let opened = '';  // 'c' or 'h': the disabled control a rejection opened; it stays open while its fields are being fixed
+const CHECKS = ['c_enabled', 'c_fail', 'h_enabled', 'h_fail'];
+const typed = () => {
+  const v = {};
+  for (const n of CHECKS) v[n] = f[n].checked;
+  for (const n of FIELDS) v[n] = f[n].value;
+  return v;
+};
+// changed: the fields differ from what the board said. A number the browser cannot read has the value '', so it counts.
+const changed = () => base !== null && [...CHECKS, ...FIELDS].some((n) => (CHECKS.includes(n) ? f[n].checked : f[n].value) !== base[n]);
+const fill = (force) => {
+  if (!e || saving || (!force && changed())) return;
+  const v = {};
   for (const k of C) {
-    const c = e && e[k];
-    if (c && c.enabled && typeof c.on_at === 'number' && typeof c.off_at === 'number') {
-      limits.push({ v: Math.max(c.on_at, c.off_at), color: 'var(--cffa95e)' }, { v: Math.min(c.on_at, c.off_at), color: 'var(--c4c9bf0)' });
+    const c = e[k], p = P[k];
+    v[p + '_enabled'] = c.enabled; v[p + '_fail'] = c.on_if_sensor_fails;
+    v[p + '_on'] = c.on_at.toFixed(1); v[p + '_off'] = c.off_at.toFixed(1); v[p + '_min_off'] = String(c.min_off_s);
+  }
+  for (const n of CHECKS) if (f[n].checked !== v[n]) f[n].checked = v[n];
+  for (const n of FIELDS) if (force || f[n].value !== v[n]) f[n].value = v[n];
+  base = v;
+};
+// the ruler: a lane for each enabled control, with the temperatures being typed, and the current temperature
+const ruler = () => {
+  const bands = {}, any = base && (f.c_enabled.checked || f.h_enabled.checked);
+  show($('bands'), !!any);
+  if (!any) return;
+  const num = (n) => (Number.isFinite(f[n].valueAsNumber) ? f[n].valueAsNumber : Number(base[n]));
+  for (const k of C) if (f[P[k] + '_enabled'].checked) bands[k] = [num(P[k] + '_on'), num(P[k] + '_off')];
+  const t = e.sensor !== 'fault' && typeof e.temperature === 'number' ? e.temperature : null;
+  const r = rulerOf(bands, t), css = (places) => `max(${places.map(([pct, px]) => `${pct.toFixed(2)}% + ${px}px`).join(', ')})`;
+  $('ruler').classList.toggle('marked', t !== null);
+  const at = t === null ? '' : `left:calc(64px + (100% - 64px) * ${(r.mark / 100).toFixed(4)})`;
+  html($('ruler'), Object.entries(r.lanes).map(([k, b]) => `<div class="hl-lane"><span class="hl-quiet">${L[k]}</span><div><i class="hl-${k}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></i><b style="right:${css(b.lowRight)}">${g(b.low)}</b><b style="left:${css(b.highLeft)}">${g(b.high)}</b></div></div>`).join('')
+    + (t === null ? '' : `<div class="hl-mark${live ? '' : ' old'}" style="${at}"></div><span class="hl-at${live ? '' : ' hl-quiet'}" style="${at}">${live ? L.nowAt(g(t)) : L.lastAt(g(t))}</span>`));
+  attr($('ruler'), 'aria-label', `${L.relayBands}: ${[bands.cool && L.bandCool(...bands.cool.map(g)), bands.heat && L.bandHeat(...bands.heat.map(g)), t !== null && L.temperatureOf(g(t))].filter(Boolean).join('; ')}`);
+};
+const settings = () => {
+  const why = blocked(L, dev.state, fresh, dev.closeReason, waited), can = dev.user.canSend;
+  show($('read-only'), !can);
+  show($('savebar'), can);
+  for (const n of [...CHECKS, ...FIELDS]) { const off = !!why || !can || saving; if (f[n].disabled !== off) f[n].disabled = off; }
+  // a rejection: the text by the field, in the current language; a disabled control's fields fold, unless a rejection opened them
+  const at = refusal ? refusal.field || '' : '', text = at ? L.reject[refusal.code] : '';
+  for (const k of C) {
+    const p = P[k];
+    show($(p + '-set'), f[p + '_enabled'].checked || opened === p);
+    for (const [id, names] of [['band', ['_on', '_off']], ['wait', ['_min_off']], ['fail', ['_fail']]]) {
+      const el = $(`${p}-e-${id}`), here = names.includes(at.slice(1)) && at[0] === p;
+      show(el, here);
+      put(el, here ? text.charAt(0).toUpperCase() + text.slice(1) : '');
+      for (const n of names) {
+        attr(f[p + n], 'aria-invalid', at === p + n ? 'true' : null);
+        attr(f[p + n], 'aria-describedby', here ? el.id : null);
+      }
     }
   }
-  const lv = limits.map((l) => l.v);
-  // the scale: from the lowest value minus 2 °C to the highest plus 2 °C, counting the readings and the limits
-  const lo = Math.min(...vs, ...lv) - 2;
-  const hi = Math.max(...vs, ...lv) + 2;
-  const W = 300, H = 100, TOP = 20, BOTTOM = 16;  // room above and below for the numbers of the peaks and valleys
-  const x = (t) => ((t - start) / HOUR_MS) * W;
-  const y = (v) => H - BOTTOM - ((v - lo) / (hi - lo)) * (H - TOP - BOTTOM);
-  const line = pts.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const area = `0,${H} ${x(pts[0].t).toFixed(1)},${H} ${line} ${x(pts[pts.length - 1].t).toFixed(1)},${H}`;
-  // the peaks and the valleys, by the value as shown (one decimal): on a plateau, its first point
-  const r = vs.map((v) => Math.round(v * 10));
-  let labels = '';
-  for (let i = 1; i < r.length - 1; i++) {
-    const peak = r[i] > r[i - 1] && r[i] >= r[i + 1], valley = r[i] < r[i - 1] && r[i] <= r[i + 1];
-    if (!peak && !valley) continue;
-    const lx = (x(pts[i].t) / W) * 100, ly = (y(pts[i].v) / H) * 100;
-    labels += `<span class="${peak ? 'peak' : 'valley'}" style="left:${lx.toFixed(1)}%;top:${ly.toFixed(1)}%">${g(pts[i].v)}</span>`;
-  }
-  el.innerHTML = title
-    + `<div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${L.chartLabel(g(Math.min(...vs)), g(Math.max(...vs)))}">`
-    + `<polygon points="${area}" style="fill:var(--c4c9bf0);opacity:.12"/>`
-    + limits.map((l) => `<line x1="0" x2="${W}" y1="${y(l.v).toFixed(1)}" y2="${y(l.v).toFixed(1)}" style="stroke:${l.color};opacity:.7" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`).join('')
-    + `<polyline points="${line}" fill="none" style="stroke:var(--c4c9bf0)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
-    + `</svg>${labels}${limits.map((l) => `<span class="limit" style="top:${((y(l.v) / H) * 100).toFixed(1)}%;color:${l.color}">${g(l.v)}</span>`).join('')}</div><div class="axis"><span>${L.minAgo}</span><span>${g(lo)} °C</span><span>${L.now}</span></div>`;
+  show($('h-hint'), $('h-e-band').hidden);
+  ruler();
+  const bad = !saving && !why && !!refusal, dirty = changed();
+  put($('status-text'), saving ? L.saving : why || (refusal ? (at ? L.checkField : refusal.text(L)) : dirty ? L.unsaved : L.noChanges));
+  $('status').classList.toggle('bad', bad);
+  show($('status-icon'), bad);
+  const off = saving || !!why || !can || !dirty;
+  if ($('save').disabled !== off) $('save').disabled = off;
 };
-// the account's theme and language, now and at every change (after everything they repaint is defined)
-const user = (u) => { theme(u); language(u); };
+f.addEventListener('input', (ev) => {
+  refusal = null;
+  if (ev.target.name === opened + '_enabled') opened = '';
+  settings();
+});
+// one decimal, as the board keeps and shows it
+f.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (/_(on|off)$/.test(el.name) && !el.name.endsWith('min_off') && Number.isFinite(el.valueAsNumber)) el.value = el.valueAsNumber.toFixed(1);
+  settings();
+});
+
+// ---- the whole page: every second, and at each thing that happens ----
+let waited = 0, waitingFrom = 0;  // seconds online with no answer from the board, and since when (performance.now)
+const render = () => {
+  fresh = freshAfter(fresh, dev.state);
+  if (dev.state !== 'online' || fresh) waitingFrom = 0;
+  else waitingFrom ||= performance.now();
+  waited = waitingFrom ? (performance.now() - waitingFrom) / 1000 : 0;
+  const st = status(L, dev.state, e, fresh, receivedAt, Date.now(), dev.closeReason, waited);
+  live = st.live;
+  dashboard(st);
+  settings();
+};
+const number = (v) => typeof v === 'number' && Number.isFinite(v);
+const arrived = (m, at = Date.now(), fromBoard = true) => {
+  if (!m || typeof m !== 'object' || !C.every((k) => m[k] && number(m[k].on_at) && number(m[k].off_at))) return;
+  e = m; receivedAt = at;
+  if (fromBoard) fresh = true;
+  if (m.sensor !== 'fault' && number(m.temperature)) seen({ t: at, v: m.temperature });
+  fill();
+  render();
+};
+
+localize();
+put($('summary'), L.connecting);
+put($('no-chart'), L.loadingHistory);
+$('hero').classList.add('hl-empty');
+
+dev = await connect();
+// The account's theme and language, now and at every change. The theme: on mounting, the #theme= of the fragment (the
+// script in the <head>); after that, dev.user.theme (light|dark, with Automatic already resolved). With neither, the
+// system's. The language: the account's; with none, the browser's.
+const user = (u) => {
+  if (u && (u.theme === 'light' || u.theme === 'dark')) document.documentElement.dataset.theme = u.theme;
+  lang = pickLang(u && typeof u.locale === 'string' ? u.locale : navigator.language);
+  L = TEXT[lang];
+  localize();
+  render();
+};
+// the board's details: open from the start on a wide screen, until someone opens or closes them
+let boardTouched = false;
+$('board').querySelector('summary').addEventListener('click', () => { boardTouched = true; });
+const layout = () => { if (!boardTouched) $('board').open = wide.matches; };
+layout();
+wide.addEventListener('change', () => { layout(); render(); });
+
+// The last state the cloud keeps: at the open and, after a drop, the newer one devui.js may bring with no 'message'.
+// Its times are compared only with each other: they are the cloud's clock, not the browser's.
+let keptAt = 0;
+const kept = () => {
+  const k = dev.lastKnown;
+  if (!k || k.at <= keptAt) return;
+  keptAt = k.at;
+  arrived(k.data, k.at, false);
+};
+kept();
 user(dev.user);
 dev.on('user', user);
-systemLight.addEventListener('change', () => theme(dev.user));
+dev.on('message', (m) => {
+  if (dev.lastKnown) keptAt = dev.lastKnown.at;
+  arrived(m);
+});
+dev.on('state', () => {
+  render();
+  if (!live) kept();
+});
 loadSeries();
 setInterval(loadSeries, 5 * 60e3);
-dev.on('message', (m) => arrived(m));
-dev.on('state', channel);
-if (dev.lastKnown) arrived(dev.lastKnown.data, dev.lastKnown.at, false);
-channel();
-setInterval(() => {
-  channel();
-  if (e && C.some((k) => e[k].state === 'waiting')) $('relays').innerHTML = card(0) + card(1);  // the "Turns on in N s"
-}, 1000);
+setInterval(render, 1000);
 
 // the two screens without touching location.hash: the fragment belongs to devui.js (the test secret, #t=)
-const screen = (cfg) => {
-  $('dashboard').hidden = cfg; $('config').hidden = !cfg;
-  if (cfg) { editing = false; notice(); fill(); }
-  if (cfg && !dev.user.canSend) notice('err', L.readOnly);
+let savedTimer = 0;
+const screen = (config, saved = false) => {
+  show($('dashboard'), !config); show($('config'), config);
+  refusal = null; opened = '';
+  clearTimeout(savedTimer);
+  show($('saved'), saved);
+  if (saved) savedTimer = setTimeout(() => show($('saved'), false), 10e3);
+  if (config) fill(true);
+  render();
   scrollTo(0, 0);
+  (config ? $('config-title') : $('go-config')).focus({ preventScroll: true });
 };
-for (const [id, cfg] of [['go-config', true], ['go-dashboard', false]]) $(id).onclick = (ev) => { ev.preventDefault(); screen(cfg); };
-screen(false);
+for (const id of ['go-config', 'go-config-first']) $(id).onclick = () => screen(true);
+$('go-dashboard').onclick = () => screen(false);
 
 f.onsubmit = async (ev) => {
   ev.preventDefault();
+  if ($('save').disabled) return;
   // the whole form, like the POST: the checkboxes as true/false, the numbers as the text typed
   const request = {};
   for (const p of ['c', 'h']) {
@@ -526,20 +897,25 @@ f.onsubmit = async (ev) => {
     for (const n of ['on', 'off', 'min_off']) request[`${p}_${n}`] = f[`${p}_${n}`].value;
     request[p + '_fail'] = f[p + '_fail'].checked;
   }
-  notice('busy', L.saving);
-  $('save').disabled = true;
+  saving = true; refusal = null;
+  settings();
+  let ok = false;
   try {
-    const r = await dev.request(request);
-    if (r && r.r === 'ok') {
-      editing = false;
-      screen(false);  // saved: back to the dashboard, like the board's /config
-    } else {
-      notice('err', L.notSaved + (L.reject[r && r.r] || L.boardAnswered(JSON.stringify(r))));
-    }
+    const r = await dev.request(request), code = r && r.r;
+    ok = code === 'ok';
+    const known = typeof code === 'string' && Object.hasOwn(L.reject, code);
+    if (!ok) refusal = { code, field: rejectField(code, request), text: (l) => l.notSaved + (known ? l.reject[code] : l.boardAnswered(JSON.stringify(r))) };
   } catch (x) {
-    notice('err', x.code === 'TIMEOUT' ? L.noAnswer : `${L.notSaved}${x.code || x}.`);
+    refusal = { text: (l) => (x.code === 'TIMEOUT' ? l.noAnswer : `${l.notSaved}${x.code || x}.`) };
   }
-  channel();
+  saving = false;
+  if (ok) { base = request; screen(false, true); return; }  // saved: back to the dashboard, like the board's /config
+  if (refusal.field) opened = refusal.field[0];
+  settings();
+  const el = refusal.field ? f[refusal.field] : $('save');
+  if (refusal.field) el.scrollIntoView({ block: 'center' });
+  el.focus({ preventScroll: true });
 };
-
 </script>
+</body>
+</html>

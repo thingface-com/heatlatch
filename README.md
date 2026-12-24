@@ -1,10 +1,10 @@
 # HeatLatch
 
-An open thermostat for water: an ESP8266 board with a DS18B20 temperature sensor and two relays, one that **cools**
-and one that **heats**, each with its own on/off temperatures. It is configured from a browser, on the local network
+An open, general-purpose thermostat, from -50 to 120 °C: an ESP8266 board with a DS18B20 temperature sensor and two
+relays, one that **cools** and one that **heats**, each with its own on/off temperatures. It is configured from a browser, on the local network
 or, optionally, from anywhere through the [ThingFace](https://thingface.com) cloud.
 
-- Two independent controls with hysteresis, a minimum off time (to protect a compressor or a pump) and an interlock:
+- Two independent controls with hysteresis, a minimum off time (to protect a compressor or a motor) and an interlock:
   the two relays are never on together.
 - A defined behaviour when the sensor fails, per relay.
 - A dashboard and a settings page served by the board itself, in English and Portuguese, with no internet needed.
@@ -33,6 +33,12 @@ or, optionally, from anywhere through the [ThingFace](https://thingface.com) clo
 
 3. Connect a phone to the `heatlatch` Wi-Fi network (password `heatlatch`), pick your network, and open
    `http://heatlatch.local/` to enable and adjust the two controls.
+
+To use it from outside your network too, build the `heatlatch-cloud` env and pair the board:
+[`firmware/CLOUD.md`](firmware/CLOUD.md). Any ESP8266 module with 4 MB of flash is enough to try the firmware, with no
+sensor and no relays: it reports a sensor failure and both controls start disabled.
+
+What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Safety
 

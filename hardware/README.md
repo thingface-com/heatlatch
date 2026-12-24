@@ -60,9 +60,11 @@ absorbs discharges on the wire); then 1 kΩ in series to the GPIO. The firmware 
 - J4/J5 switch 127/220 V mains. On the board, mains stays in the top strip, with 6 mm of clearance to any
   low-voltage copper (a DRC rule in `board/heatlatch.kicad_dru`). The mains tracks are 3 mm wide and have **no mask**:
   tin them.
-- Intended loads (220 V): **relay 1 = water pump**, **relay 2 = heater** of 500–1000 W (~4.5 A, within the relay's
-  10 A). A pump is an inductive load: fit the suppressor (a 275 V MOV, or a 100 Ω + 100 nF X2 RC snubber) **at the
-  pump**, across its wires, not on the board. Wire the loads to NO/COM (off without power).
+- Intended loads (220 V): **relay 1 = the cooling load** (a pump or a fan, for example),
+  **relay 2 = a heater** of 500–1000 W (~4.5 A, within the relay's
+  10 A). A motor is an inductive load: fit the suppressor (a 275 V MOV, or a 100 Ω + 100 nF X2 RC snubber) **at the
+  motor**, across its wires, not on the board. Wire the loads to NO/COM (off without power).
+  Drive a compressor, or anything with a high starting current, through a contactor.
 - DS18B20 and input cables: up to 1.5 m (the 4.7 kΩ DQ pull-up and the input filter cope with that).
 - J6 is for **dry** contacts only (switch, reed, a relay's volt-free contact): never apply an external voltage to
   the inputs.
@@ -212,7 +214,7 @@ with an error.
   line: `python enclosure/bambu_project.py`, after `generate_enclosure.py`. When you open it, map each filament to
   the AMS slot with the colour you want and slice. From the command line, Bambu Studio 2.09 could not slice a
   two-filament project, so the colour changes only show up when you slice in the application.
-- **Printing:** in **PETG** or ASA, because it lives near water and mains; PLA softens near heat. No supports:
+- **Printing:** in **PETG** or ASA, because it sits next to mains wiring and may be near heat or moisture; PLA softens near heat. No supports:
   - the base upright, as it comes in the STL; the windows become bridges of up to 20 mm;
   - the lid upside down, already flipped in the STL;
   - the pins with the flange on the bed.

@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.4.1
+
+- **Temperatures from -50 to 120 °C** (they went from 0 to 100), from a freezer to a dryer. The configuration saved by an earlier version stays valid.
+- **A load held at exactly 85.0 °C is no longer taken for a sensor failure.** 85.0 is also what the DS18B20 returns when it
+  restarts, so it now counts only when the last reading was within 2 °C of it.
+- **A new look, ThingFace's**, light and dark, on the cloud page and on the pages the board serves. The cloud page takes
+  the colors, the font and the pieces from the cloud (`thingface-ui@1`), so their adjustments arrive with no release here;
+  the board carries its own copy, because it cannot count on the internet.
+- **A new layout.** The temperature, what the thermostat is doing and the bands of both controls come first, in one card;
+  the relays and the board's details come after. On a wide screen the cloud page uses two columns.
+- **Old readings no longer look current.** With the board disconnected, or silent for more than 15 s, the cloud page dims
+  the temperature and says when the last reading was. With the board disconnected, the settings are disabled.
+- **A rejected setting is marked on its field**, on the cloud page, with the reason next to it.
+- "Waiting to cool" and "Waiting to heat" while the minimum off time holds a relay (it said nothing was on).
+- **Removed: `src/secrets.h`.** The Wi-Fi network and password it held went into the binary, where anyone could read them.
+  The network is now only set in the portal; a board that already has one saved keeps it.
+- ThingFace SDK 1.30.0 (it was 1.13.0). From this version on, a paired board must keep the same project key: see
+  [`firmware/CLOUD.md`](firmware/CLOUD.md#build).
+
+A product that serves its interface from the cloud needs the new `web/` published for the new page to show up. The state
+and the settings requests are the same as in 0.4.0.
+
+## 0.4.0
+
+The first version in this repository. The firmware was developed privately up to 0.3.x under Portuguese names, and this
+version renames everything to English, **including the protocol**: a 0.3.x board and the page or client that talks to it
+have to be updated together. The configuration saved in flash by 0.3.x is still read.
+
+| | 0.3.x | 0.4.0 |
+|---|---|---|
+| State route | `GET /temperatura` | `GET /state` |
+| Settings route | `POST /ajuste`, fields `e_*` and `a_*` | `POST /settings`, fields `c_*` and `h_*` |
+| State fields | `temperatura`, `esfriar`, `aquecer`, `ligado_s`, `reinicio`, `reinicio_detalhe` | `temperature`, `cool`, `heat`, `uptime_s`, `reset_reason`, `reset_detail` |
+| Fields of a control | `ativo`, `liga`, `desliga`, `espera_s`, `liga_na_falha`, `estado`, `rele`, `resta_s` | `enabled`, `on_at`, `off_at`, `min_off_s`, `on_if_sensor_fails`, `state`, `relay`, `wait_s` |
+| Cloud table | `temperatura`: `valor`, `momento`, `aquecendo`, `resfriando` | `temperature`: `value`, `time`, `heating`, `cooling` |
+| Host name, mDNS and portal network | `termostato-rack` | `heatlatch` |
+| Serial console | Portuguese commands | `status`, `config`, `wifi`, `portal`, `cloud`, `help`, `cool ...`, `heat ...` |
+
+- The pages are in English and Portuguese, following the language of the ThingFace account.
+- The board (KiCad), its fabrication files and the 3D-printable enclosure, with labels in English.
