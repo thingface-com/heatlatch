@@ -129,6 +129,14 @@ cp platformio_local.ini.example platformio_local.ini     # then set the SDK path
 python -m platformio run -e heatlatch-cloud
 ```
 
+To flash it, put the board in flash mode (hold FLASH, press and release RESET, release FLASH), run the line below and
+press RESET at the end. Without `-e heatlatch-cloud`, the upload takes the build with no cloud; with `esptool`, as in the
+[README](README.md#build-flash-and-test), the file is `.pio/build/heatlatch-cloud/firmware.bin`.
+
+```sh
+python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
+```
+
 - `platformio.ini`: the `heatlatch-cloud` env extends `heatlatch` with `-D HEATLATCH_CLOUD`, `lib_ldf_mode = chain+`
   and the pre-script `cloud_pio.py`. `python -m platformio run` without `-e` still builds only `heatlatch`.
 - `cloud_pio.py` writes to `.pio/cloud` (ignored by git): the ThingFace library packed from the SDK
@@ -161,6 +169,9 @@ python -m platformio run -e heatlatch-cloud
 The first time the board reaches the cloud, right after it joins the Wi-Fi network, it creates its key and prints a
 pairing code and a link on the serial console, valid for 10 minutes. Open the link, or type the code in ThingFace, to
 claim the board.
+
+With the board on a USB-serial adapter, the ThingFace installer does it all from the browser: it gives the board the
+Wi-Fi and opens the pairing link (Improv Serial, see "Wi-Fi and the portal" in the [README](README.md)).
 
 ### Trying it without a product
 

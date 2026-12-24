@@ -249,10 +249,11 @@ check(/for \(const p of \['c', 'h'\]\)/.test(html) && /\['on', 'off', 'min_off'\
   html.includes("request[p + '_enabled'] = f[p + '_enabled'].checked;") && html.includes("request[p + '_fail'] = f[p + '_fail'].checked;") &&
   html.includes('request[`${p}_${n}`] = f[`${p}_${n}`].value;'), 'the settings request has the firmware\'s fields');
 
-// no Wi-Fi credentials in the firmware: whoever has the binary could read them (WiFi.begin only with the saved network)
+// no Wi-Fi credentials in the firmware: whoever has the binary could read them (WiFi.begin only with
+// the saved network: with no argument, or old_network, which improv_packet() read from the core)
 for (const f of readdirSync(new URL('../src/', import.meta.url))) {
   const src = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  check(!/secrets/i.test(f) && !/WIFI_(SSID|PASS)|secrets\.h|WiFi\.begin\(\s*[^)\s]/.test(src), `no Wi-Fi credentials in src/${f}`);
+  check(!/secrets/i.test(f) && !/WIFI_(SSID|PASS)|secrets\.h|WiFi\.begin\(\s*(?!\)|old_network\.c_str\(\))/.test(src), `no Wi-Fi credentials in src/${f}`);
 }
 
 console.log(`${failures ? 'FAILED' : 'PASSED'}: ${failures} failure(s)`);

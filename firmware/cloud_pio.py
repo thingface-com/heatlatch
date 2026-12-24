@@ -38,8 +38,9 @@ def run(args):
 
 
 sdk, lib, endpoint, roots = option("sdk"), option("lib"), option("endpoint"), option("roots")
+ui = env.GetProjectOption("custom_heatlatch_ui", "cloud").strip()  # noqa: F821
 version = env.GetProjectOption("custom_heatlatch_version", "0.0.0")  # noqa: F821
-if not sdk or not os.path.isfile(os.path.join(sdk, "tools", "devui_pack.py")):
+if (not lib or ui == "firmware") and (not sdk or not os.path.isfile(os.path.join(sdk, "tools", "devui_pack.py"))):
     stop("say where the ThingFace SDK is: custom_thingface_sdk in platformio_local.ini (or THINGFACE_SDK); "
          f"now: {sdk or '(empty)'}")
 if bool(endpoint) != bool(roots):
@@ -63,7 +64,6 @@ else:
 # product with `devui publish` (CLOUD.md) and the firmware carries no bundle; the board announces no
 # interface and the tabs get the one published to the product. custom_heatlatch_ui = firmware embeds
 # web/ in the firmware (devui_bundle.h).
-ui = env.GetProjectOption("custom_heatlatch_ui", "cloud").strip()  # noqa: F821
 if ui == "firmware":
     bundle = os.path.join(CLOUD, "devui_bundle.h")
     if os.path.exists(bundle):

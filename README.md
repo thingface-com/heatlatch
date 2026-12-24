@@ -8,7 +8,8 @@ or, optionally, from anywhere through the [ThingFace](https://thingface.com) clo
   the two relays are never on together.
 - A defined behaviour when the sensor fails, per relay.
 - A dashboard and a settings page served by the board itself, in English and Portuguese, with no internet needed.
-- Wi-Fi setup from a phone through a captive portal.
+- Wi-Fi setup from a phone through a captive portal or, in the cloud build, from a browser through the USB-serial
+  adapter.
 - Optional ThingFace cloud: the same dashboard from outside the network, a chart of the last hour, firmware updates
   over the air.
 - A single-sided board made to be fabricated at home, and a 3D-printable enclosure.
@@ -31,8 +32,8 @@ or, optionally, from anywhere through the [ThingFace](https://thingface.com) clo
    python -m platformio run -t upload --upload-port <port>
    ```
 
-3. Connect a phone to the `heatlatch` Wi-Fi network (password `heatlatch`), pick your network, and open
-   `http://heatlatch.local/` to enable and adjust the two controls.
+3. Open the serial console, `python -m platformio device monitor --port <port>`, and type `wifi` and Enter: it shows the
+   password of the board's own `heatlatch` network, different on each board. Connect a phone to that network, pick yours, and open `http://heatlatch.local/` to enable and adjust the two controls.
 
 To use it from outside your network too, build the `heatlatch-cloud` env and pair the board:
 [`firmware/CLOUD.md`](firmware/CLOUD.md). Any ESP8266 module with 4 MB of flash is enough to try the firmware, with no
@@ -48,4 +49,5 @@ license), and a thermostat that fails must not be the only thing standing betwee
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). The style sheet of the local pages, [`firmware/src/page_style.h`](firmware/src/page_style.h), carries parts
+of ThingFace's `thingface-ui`, under the [Apache License 2.0](LICENSES/Apache-2.0.txt).

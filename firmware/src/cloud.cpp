@@ -26,6 +26,7 @@ void cloud_print() {
 #else
 
 #include <DevUI.h>
+#include <DevUIImprov.h>
 #include <DevUIOta.h>
 
 #ifdef HEATLATCH_UI_IN_FIRMWARE
@@ -162,6 +163,7 @@ static void on_message(const devui_msg_t* m, void*) {
 }
 
 static void on_event(const devui_event_t* ev, void*) {
+    DevUIImprov.onEvent(ev);  // the pairing link, for the browser on the cable
     if (ev->type == DEVUI_EV_PREFS) {
         if (ev->prefs != nullptr) {
             strncpy(owner_locale, ev->prefs->locale, sizeof(owner_locale) - 1);
@@ -204,9 +206,9 @@ static void reply(const Request& p, const char* code) {
     }
 }
 
-static void request_handle(const Request& p, uint32_t now) {
+static void request_handle(const Request& p) {
     requests++;
-    if (p.generation != generation || now - p.at > REQUEST_TTL_MS) {
+    if (p.generation != generation || millis() - p.at > REQUEST_TTL_MS) {
         Serial.printf_P(PSTR("cloud: request from session %u dropped: the page has already given up on it\n"),
                         (unsigned)p.session);
         return;
@@ -291,7 +293,9 @@ static void ota_begin() {
 }
 
 bool cloud_downloading() {
-    return ota_on && active && DevUIOta.state() == DEVUI_OTA_DOWNLOADING;
+    // online too: the SDK keeps a download that lost the connection as downloading, to resume it, and with the
+    // internet out the local pages are the ones that are needed
+    return ota_on && active && DevUI.status() == DEVUI_STATUS_ONLINE && DevUIOta.state() == DEVUI_OTA_DOWNLOADING;
 }
 
 static void begin(uint32_t now) {
@@ -369,7 +373,7 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open) {
     for (Request& p : slots) {
         if (!p.full) continue;
         barrier();
-        request_handle(p, now);
+        request_handle(p);
         barrier();
         p.full = false;
     }

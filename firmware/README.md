@@ -88,18 +88,29 @@ On release:
   saved network that stays unreachable for **90 s**, it opens the portal for **3 min** and then tries the network again
   (and so on). The portal can also be opened from the browser (`/config` → **Change Wi-Fi network**), with the
   `portal` serial command or by holding FLASH for 5 s.
-- In the portal: connect a phone to the network **`heatlatch`**, password **`heatlatch`**. The setup page opens by
+- **Through the cable, from the browser** (the `heatlatch-cloud` build): with the board on a USB-serial adapter, the
+  ThingFace installer (or any page that speaks [Improv Serial](https://www.improv-wifi.com/serial/)) lists the networks,
+  sends the chosen one and opens the pairing link. It shares the port with the serial console: a packet is told apart
+  from what is typed, never becomes a command, and its password is never printed. If the network does not connect in
+  20 s, the board goes back to the one it had, which stays in flash until the new one connects. The relays stay as they are during those seconds.
+- **The portal password is one per board:** 12 letters and digits (no 0, o, 1, l, i), drawn by the hardware random
+  generator on the first boot and kept in flash. The serial console prints it in the `wifi` command and when the portal
+  opens, and `/config` shows it. Write it down (on the enclosure, for example): with the network down, the pages that
+  show it are out of reach and only the serial console has it. A new one is drawn after an `--erase-all`, and on the
+  way back from a version before 0.5.0 where some setting was changed.
+- In the portal: connect a phone to the network **`heatlatch`**, with the board's password. The setup page opens by
   itself (or at `http://192.168.4.1/`). Pick your network (2.4 GHz only), type its password and save. While a phone is
   connected to it, the portal does not close on the timeout.
 - The thermostat keeps controlling the relays with the portal open, pausing only for a few seconds while it tests the
   chosen network.
 - **Blue LED:** fast blink = portal open; slow blink = searching for the network; off = connected; solid while FLASH is
   held = release to open the portal.
-- The network is only ever set in the portal: no Wi-Fi credentials are compiled into the firmware, where anyone with
+- The portal neither flashes firmware nor erases the network: WiFiManager always registers `/update`, `/u` (an update
+  with no password), `/erase`, `/restart` and `/close`; the firmware registers the same routes first, answering 403.
+- The network is only ever set in the portal or through the cable: no Wi-Fi credentials are compiled into the firmware, where anyone with
   the binary could read them.
 
-The network name and the portal password are the constants `NETWORK_NAME` and `PORTAL_PASSWORD` in
-[`src/main.cpp`](src/main.cpp). Change the password if the board is installed where others could reach its portal.
+The name of the portal's network is the constant `NETWORK_NAME` in [`src/main.cpp`](src/main.cpp).
 
 ## HTTP
 
@@ -194,13 +205,14 @@ To avoid depending on the timing between entering flash mode and running the com
 for the board:
 
 ```sh
-~/.platformio/penv/Scripts/python.exe ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp8266 --port <port> \
+python -m platformio pkg exec -p tool-esptoolpy -- esptool.py --chip esp8266 --port <port> \
   --baud 460800 --before no_reset --after no_reset --connect-attempts 0 \
   write_flash --flash_size 4MB 0x0 .pio/build/heatlatch/firmware.bin
 ```
 
-With `--erase-all` before the `0x0`, the whole flash is erased: the saved network and settings are gone (the board is
-back to the factory defaults, both controls disabled, and opens the portal to join a Wi-Fi network).
+With `--erase-all` before the `0x0`, the whole flash is erased: the saved network, the settings and the
+portal password are gone (the board is back to the factory defaults, both controls disabled, draws another password and
+opens the portal to join a Wi-Fi network). With the cloud build, it also has to be paired again.
 
 Any FTDI, CH340 or CP2102 adapter works. Old or cloned **PL2303HXA** adapters show up on Windows, but recent Prolific
 drivers refuse to open the port.
@@ -227,6 +239,8 @@ node page_test.mjs
 | `src/control.h` | the decision logic: hysteresis, validation, the interlock, the minimum off time |
 | `src/settings.h` | the settings fields (form and cloud JSON) → a candidate configuration |
 | `src/i18n.h` | the language choice |
+| `src/portal_password.h` | the password of the Wi-Fi portal, one per board |
+| `src/serial_packet.h` | tells Improv's packets from what is typed on the serial console |
 | `src/cloud.cpp`, `src/cloud.h` | the ThingFace cloud: state messages, settings requests, records, OTA |
 | `src/cloud_schedule.h` | when the state is sent to the cloud |
 | `web/index.html` | the page served from the cloud |

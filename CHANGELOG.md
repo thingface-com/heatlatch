@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- **The Wi-Fi portal has one password per board**, drawn on the first boot and kept in flash (it was `heatlatch` on every
+  board). The `wifi` serial command and the settings page the board serves show it. A board updated from an earlier version
+  gets its own password in the update; the saved network and the settings stay.
+- **Wi-Fi through the USB cable, from the browser** (Improv Serial, in the cloud build): the ThingFace installer gives the
+  network and pairs the board, with no portal password to look for. If the new network does not connect, the board goes
+  back to the one it had.
+- **The portal no longer flashes firmware, erases the network or restarts the board.** WiFiManager offers it all, with no password
+  of its own, to anyone who reaches the portal; those routes now answer 403.
+- **The local pages come back when the internet drops in the middle of an update.** They stayed off until the download ended.
+- **With the board offline, the cloud page no longer repeats** what the ThingFace bar above it already says. The settings stay
+  disabled, and the last reading stays with its time.
+
 ## 0.4.4
 
 - **Steady readings of the DS18B20.** The timing-critical part of the OneWire library ran from the flash of the ESP8266, and

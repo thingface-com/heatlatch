@@ -7,6 +7,8 @@
 #include <string>
 
 #include "cloud_schedule.h"
+#include "portal_password.h"
+#include "serial_packet.h"
 #include "settings.h"
 
 static int failures = 0;
@@ -222,6 +224,148 @@ int main() {
     a.session_opened(3);
     a.session_closed(3);
     check(a.decide(23000, 3) == CloudSchedule::NONE, "a tab that opened and closed before the send: nothing");
+
+    // --- the serial port: the console and Improv's packets ---
+    {
+        using Take = SerialSplitter::Take;
+        // feeds bytes as the board does (a line ends at \\n or \\r); returns the lines the console would run
+        struct Console {
+            SerialSplitter s;
+            char line[64] = "";
+            size_t n = 0;
+            int lines = 0, portals = 0, packets = 0;
+            void feed(const uint8_t* d, size_t len) {
+                for (size_t i = 0; i < len; i++) {
+                    Take t = s.feed(d[i], n == 0);
+                    if (t == Take::packet) packets++;
+                    if (t != Take::console) continue;
+                    if (d[i] == '\n' || d[i] == '\r') {
+                        line[n] = '\0';
+                        if (n > 0) lines++;
+                        if (strncmp(line, "portal", 6) == 0) portals++;
+                        n = 0;
+                    } else if (n < sizeof(line) - 1) {
+                        line[n++] = (char)d[i];
+                    }
+                }
+            }
+            void text(const char* t) { feed((const uint8_t*)t, strlen(t)); }
+        };
+        // a Wi-Fi command: name and password
+        auto wifi = [](uint8_t* out, const char* ssid, const char* pass) {
+            size_t sl = strlen(ssid), pl = strlen(pass), k = 0;
+            memcpy(out, "IMPROV", 6);
+            k = 6;
+            out[k++] = 1;
+            out[k++] = 3;
+            out[k++] = (uint8_t)(2 + 1 + sl + 1 + pl);
+            out[k++] = 1;
+            out[k++] = (uint8_t)(1 + sl + 1 + pl);
+            out[k++] = (uint8_t)sl;
+            memcpy(out + k, ssid, sl);
+            k += sl;
+            out[k++] = (uint8_t)pl;
+            memcpy(out + k, pass, pl);
+            k += pl;
+            uint8_t sum = 0;
+            for (size_t i = 0; i < k; i++) sum = (uint8_t)(sum + out[i]);
+            out[k++] = sum;
+            return k;
+        };
+        uint8_t p[200];
+        Console c;
+        c.text("status\r\nportal\n");
+        check(c.lines == 2 && c.portals == 1 && c.packets == 0, "typed commands reach the console");
+        size_t n = wifi(p, "MyNetwork", "secret");
+        c.feed(p, n);
+        check(c.packets == 1 && c.s.size() == n && memcmp(c.s.packet(), p, n) == 0 && c.s.command() == 1,
+              "a packet is handed over whole");
+        c.s.wipe();
+        bool clean = c.s.size() == 0;
+        for (size_t i = 0; i < SerialSplitter::PACKET_MAX; i++) clean = clean && c.s.packet()[i] == 0;
+        check(clean, "and wiped: the password does not stay");
+        c.text("\nstatus\n");
+        check(c.lines == 3 && c.packets == 1, "after a packet, the console again");
+        // the length bytes 10 and 13 are line breaks: the name and the password would run as commands
+        Console d;
+        n = wifi(p, "portal    ", "portal       ");
+        d.feed(p, n);
+        d.text("\n");
+        check(d.packets == 1 && d.lines == 0 && d.portals == 0, "a network called portal, between line breaks, never opens it");
+        // the biggest one, and one past it
+        Console e;
+        n = wifi(p, "12345678901234567890123456789012", "123456789012345678901234567890123456789012345678901234567890123");
+        e.feed(p, n);
+        check(n == SerialSplitter::PACKET_MAX && e.packets == 1, "a 32-byte name and a 63-byte password fit");
+        Console g;
+        uint8_t big[9 + 255 + 1];
+        memset(big, '\n', sizeof(big));
+        memcpy(big, "IMPROV\x01\x03\xff", 9);
+        memcpy(big + 50, "\nportal\n", 8);
+        g.feed(big, sizeof(big));
+        check(g.packets == 0 && g.lines == 0 && g.portals == 0, "one too long is dropped whole, none of it to the console");
+        g.text("status\n");
+        check(g.lines == 1, "and the console works right after it");
+        // cut in the middle: dropped after the stall, and what comes later is the console's
+        Console h;
+        n = wifi(p, "MyNetwork", "secret");
+        h.feed(p, 14);
+        h.s.idle(1000);
+        h.s.idle(1000 + SerialSplitter::STALL_MS + 1);
+        h.text("status\n");
+        check(h.packets == 0 && h.lines == 1, "a packet cut in the middle does not deafen the console");
+        h.feed(p, n);
+        check(h.packets == 1, "and the next packet is read");
+        // the loop held for a long time, with the rest of the packet waiting in the port: still one packet
+        Console j;
+        n = wifi(p, "portal", "portal       ");
+        j.feed(p, 14);
+        j.s.idle(1000);
+        j.feed(p + 14, 1);
+        j.s.idle(60000);
+        j.feed(p + 15, n - 15);
+        j.text("\n");
+        check(j.packets == 1 && j.lines == 0, "a held loop does not cut a packet: none of it reaches the console");
+        // not at the start of a line, it is text
+        Console k;
+        k.text("name IMPROVISO\n");
+        check(k.lines == 1 && k.packets == 0 && strcmp(k.line, "name IMPROVISO") == 0, "IMPROV in the middle of a line is text");
+        k.text("IMPROxstatus\n");
+        check(k.lines == 2 && k.packets == 0, "a beginning that is not a packet goes back to the console");
+    }
+
+    // --- the portal password ---
+    {
+        uint8_t b[PASSWORD_N];
+        for (size_t i = 0; i < PASSWORD_N; i++) b[i] = (uint8_t)(i * 37 + 5);
+        char s[PASSWORD_N + 1];
+        password_from(b, s);
+        check(strlen(s) == PASSWORD_N && password_valid(s), "the drawn password: 12 symbols of the alphabet");
+        uint8_t z[PASSWORD_N] = {};
+        char sz[PASSWORD_N + 1];
+        password_from(z, sz);
+        check(strcmp(sz, "aaaaaaaaaaaa") == 0, "zero bytes: the first symbol");
+        uint8_t m[PASSWORD_N];
+        for (size_t i = 0; i < PASSWORD_N; i++) m[i] = 255;
+        char sm[PASSWORD_N + 1];
+        password_from(m, sm);
+        check(password_valid(sm) && sm[0] == PASSWORD_ALPHABET[255 % PASSWORD_SYMBOLS],
+              "bytes of 255: inside the alphabet");
+        bool no_lookalikes = true;
+        for (const char* c = PASSWORD_ALPHABET; *c; c++) no_lookalikes = no_lookalikes && !strchr("0o1li", *c);
+        check(no_lookalikes && PASSWORD_SYMBOLS == 31, "the alphabet: 31 symbols, with no 0 o 1 l i");
+        check(!password_valid("") && !password_valid("abcdefghjkm") && !password_valid("abcdefghjkmnp") &&
+                  !password_valid("abcdefghjkm0") && !password_valid("ABCDEFGHJKMN") && password_valid("abcdefghjkmn"),
+              "the stored one: 12 of the alphabet, not 11, not 13, no 0, no capitals");
+        char bad[PASSWORD_N + 1];
+        memset(bad, 0xFF, sizeof(bad));
+        check(!password_valid(bad), "erased flash (0xFF) is not a password");
+        // 11 symbols and the rest zeroed: the '\0' in the middle is not a symbol (strchr would find the alphabet's
+        // terminator)
+        char shorter[PASSWORD_N + 1] = {};
+        memcpy(shorter, "abcdefghjkm", 11);
+        check(!password_valid(shorter), "11 symbols and zeros (a record with the password cut): not a password");
+    }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;

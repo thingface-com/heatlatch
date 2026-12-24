@@ -2,8 +2,8 @@
 // two independent controls - relay 1 (GPIO13) COOLS and relay 2 (GPIO12) HEATS, each with its own
 // temperatures. There is no display: the state goes to the serial console and to the browser; the
 // settings are changed in the browser (/config), on the serial console or with the FLASH button,
-// and are kept in flash. With no network, the board opens a portal (WiFiManager) to pick the Wi-Fi
-// from a phone. The board's two dry-contact inputs (J6) are not used by this firmware.
+// and are kept in flash. The Wi-Fi comes from a browser over the cable (Improv Serial, cloud build) or
+// from a portal (WiFiManager) the board opens with no network, to pick it from a phone. The board's two dry-contact inputs (J6) are not used by this firmware.
 #include <Arduino.h>
 #include <stdarg.h>
 #include <time.h>
@@ -14,12 +14,17 @@
 #include <WiFiManager.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#ifdef HEATLATCH_CLOUD
+#include <DevUIImprov.h>
+#endif
 
 #include "cloud.h"
 #include "cloud_schedule.h"
 #include "control.h"
 #include "i18n.h"
 #include "page_style.h"
+#include "portal_password.h"
+#include "serial_packet.h"
 #include "settings.h"
 
 // --- Board pins (../hardware/firmware_pinout.md) ---
@@ -48,7 +53,6 @@ static const Config DEFAULT_CONFIG = {
 
 // --- Network: the DHCP hostname, the mDNS name (http://heatlatch.local) and the portal's network ---
 static const char* NETWORK_NAME = "heatlatch";
-static const char* PORTAL_PASSWORD = "heatlatch";    // the portal's network (WPA2 needs 8 or more)
 static const uint16_t HTTP_PORT = 80;
 static const uint32_t WIFI_PORTAL_AFTER_MS = 90000;  // no network for 90 s: open the portal
 static const uint16_t PORTAL_TIMEOUT_S = 180;        // it closes by itself (and the network is tried again)
@@ -69,6 +73,14 @@ struct SavedLang {
     uint32_t magic;
     uint8_t lang;
 };
+// "HLPW": the password of the portal's network, one per board, right after the language.
+static const uint32_t SAVED_PASSWORD_MAGIC = 0x484c5057;
+struct SavedPassword {
+    uint32_t magic;
+    char password[PASSWORD_N + 1];
+};
+static const size_t PASSWORD_ADDRESS = sizeof(Saved) + sizeof(SavedLang);
+static char portal_password[PASSWORD_N + 1] = "";
 
 OneWire one_wire(SENSOR_PIN);
 DallasTemperature sensors(&one_wire);
@@ -897,7 +909,7 @@ static void http_config() {
                 "keeps working.",
                 "Abre a configuração do Wi-Fi por 3 min, aqui mesmo e na rede %s (senha %s). O termostato continua "
                 "funcionando."),
-             NETWORK_NAME, PORTAL_PASSWORD);
+             NETWORK_NAME, portal_password);
     o.add_P(PSTR("</p></section>"));
     page_end(o);
 }
@@ -971,7 +983,7 @@ static void http_portal() {
     o.add_P(TR("Network", "Rede"));
     o.addf_P(PSTR("</p><code>%s</code></div><div class=\"hl-code\"><p class=\"tf-muted\">"), NETWORK_NAME);
     o.add_P(TR("Password", "Senha"));
-    o.addf_P(PSTR("</p><code>%s</code></div></div></section><p class=\"tf-muted\">"), PORTAL_PASSWORD);
+    o.addf_P(PSTR("</p><code>%s</code></div></div></section><p class=\"tf-muted\">"), portal_password);
     o.add_P(TR("It closes by itself in 3 min. If nobody uses it, the thermostat's dashboard is back at this address.",
                "Fecha sozinha em 3 min. Se ninguém usar, o painel do termostato volta neste endereço."));
     o.add_P(PSTR("</p>"));
@@ -1005,7 +1017,7 @@ static void portal_start(const char* reason) {
     wm.setConfigPortalTimeout(has_network ? PORTAL_TIMEOUT_S : 0);
     server_run(false);
     cloud_pause("wifi portal");  // back when the portal closes, with the network up
-    wm.startConfigPortal(NETWORK_NAME, PORTAL_PASSWORD);
+    wm.startConfigPortal(NETWORK_NAME, portal_password);
     portal_open = wm.getConfigPortalActive();
     if (!portal_open) {
         Serial.println("ERROR: the wifi portal did not open");
@@ -1014,8 +1026,28 @@ static void portal_start(const char* reason) {
     }
     Serial.printf("wifi portal open (%s): connect a phone to the network \"%s\", password \"%s\", and open "
                   "http://%s/%s\n",
-                  reason, NETWORK_NAME, PORTAL_PASSWORD, WiFi.softAPIP().toString().c_str(),
+                  reason, NETWORK_NAME, portal_password, WiFi.softAPIP().toString().c_str(),
                   has_network ? " (it closes by itself in 3 min)" : "");
+}
+
+// The password of the portal: the stored one, or one drawn and stored now (the first boot, or an unusable record).
+static void password_load() {
+    SavedPassword p;
+    EEPROM.get(PASSWORD_ADDRESS, p);
+    p.password[PASSWORD_N] = '\0';
+    if (p.magic == SAVED_PASSWORD_MAGIC && password_valid(p.password)) {
+        strcpy(portal_password, p.password);
+        return;
+    }
+    uint8_t draw[PASSWORD_N];
+    ESP.random(draw, sizeof(draw));  // the hardware generator
+    password_from(draw, portal_password);
+    memset(&p, 0, sizeof(p));
+    p.magic = SAVED_PASSWORD_MAGIC;
+    strcpy(p.password, portal_password);
+    EEPROM.put(PASSWORD_ADDRESS, p);
+    Serial.printf("wifi portal password drawn%s\n",
+                  EEPROM.commit() ? "" : " (ERROR: not saved to flash; it is valid only until the next reset)");
 }
 
 static void wifi_begin() {
@@ -1025,14 +1057,27 @@ static void wifi_begin() {
     wm.setConnectTimeout(WIFI_CONNECT_S);
     wm.setSaveConnectTimeout(WIFI_CONNECT_S);
     wm.setAPClientCheck(true);  // with a phone on the portal, it does not close on the timeout
+    // The portal neither flashes firmware, erases the network nor restarts the board: WiFiManager always registers
+    // /update and /u (an update with no password), /erase, /restart and /close, for anyone who reaches the portal. These routes are registered before its
+    // own (the server uses the first handler that matches) and refuse; the menu does not show them.
+    static std::vector<const char*> menu = {"wifi", "info", "exit"};
+    wm.setMenu(menu);
+    wm.setShowInfoErase(false);
+    wm.setShowInfoUpdate(false);
+    wm.setWebServerCallback([]() {
+        for (const char* route : {"/update", "/u", "/erase", "/restart", "/close"}) {
+            wm.server->on(route, []() { wm.server->send(403, "text/plain", "refused: this portal does not do that\n"); });
+        }
+    });
 
     WiFi.persistent(true);  // the network picked in the portal is kept in flash
     WiFi.mode(WIFI_STA);
     WiFi.hostname(NETWORK_NAME);
     WiFi.setAutoReconnect(true);
     no_network_since = millis();
+    password_load();  // with the radio on, which feeds the hardware random generator
 
-    // The network only comes from the portal: credentials compiled in would be readable in the binary.
+    // The network only comes from the portal or from the cable: credentials compiled in would be readable in the binary.
     if (wifi_saved_network().length() == 0) {
         portal_start("no saved network");
         return;
@@ -1101,7 +1146,7 @@ static void led_update(uint32_t now) {
 // --- Configuration ---
 
 static void config_load() {
-    EEPROM.begin(sizeof(Saved) + sizeof(SavedLang));
+    EEPROM.begin(PASSWORD_ADDRESS + sizeof(SavedPassword));
     Saved s;
     EEPROM.get(0, s);
     Config loaded = {s.cool, s.heat};
@@ -1237,6 +1282,7 @@ static void wifi_print() {
                       WiFi.localIP().toString().c_str(), WiFi.RSSI(), WiFi.channel(),
                       WiFi.localIP().toString().c_str(), NETWORK_NAME);
     }
+    Serial.printf("  portal: network \"%s\", password \"%s\" (one per board)\n", NETWORK_NAME, portal_password);
 }
 
 // "cool on 28", "heat enabled yes", ...: changes one field of one control.
@@ -1303,9 +1349,105 @@ static void command_run(String line) {
     }
 }
 
+// --- The Wi-Fi given by a browser over the cable (Improv Serial) ---
+
+static SerialSplitter splitter;
+
+#ifdef HEATLATCH_CLOUD
+// What the SDK's Improv reads: only whole packets (serial_packet.h). What it writes goes to the serial port.
+class ImprovPort final : public Stream {
+public:
+    void give(const uint8_t* data, size_t n) {
+        data_ = data;
+        left_ = n;
+    }
+    int available() override { return (int)left_; }
+    int read() override {
+        if (left_ == 0) return -1;
+        left_--;
+        return *data_++;
+    }
+    int peek() override { return left_ == 0 ? -1 : *data_; }
+    size_t write(uint8_t b) override { return Serial.write(b); }
+    size_t write(const uint8_t* data, size_t n) override { return Serial.write(data, n); }
+    void flush() override { Serial.flush(); }
+
+private:
+    const uint8_t* data_ = nullptr;
+    size_t left_ = 0;
+};
+static ImprovPort improv_port;
+static const uint8_t IMPROV_WIFI = 0x01;
+static const uint8_t IMPROV_SCAN = 0x04;
+
+// Joining a network holds the loop for up to 20 s and a scan for ~2 s, as the portal does: the relays stay as they are.
+static void improv_packet() {
+    const bool wifi = splitter.command() == IMPROV_WIFI;
+    const bool scan = splitter.command() == IMPROV_SCAN;
+    String old_network, old_key;
+    if (wifi) {
+        old_network = wifi_saved_network();
+        old_key = WiFi.psk();
+        if (portal_open) {
+            // the portal's network and this one do not live together: the portal leaves
+            wm.stopConfigPortal();
+            portal_open = false;
+            Serial.println("wifi portal closed: the network comes through the cable");
+        }
+        // The SDK joins the new network and waits for WL_CONNECTED, but leaving the old one takes a moment: without this
+        // wait the old connection is taken for the new one, and a wrong password is answered as a success.
+        WiFi.persistent(false);  // flash keeps the network that works until the new one connects
+        WiFi.disconnect();
+        for (const uint32_t t0 = millis(); WiFi.status() == WL_CONNECTED && millis() - t0 < 3000;) delay(20);
+    }
+    improv_port.give(splitter.packet(), splitter.size());
+    DevUIImprov.loop();
+    improv_port.give(nullptr, 0);
+    splitter.wipe();
+    if (!wifi) {
+        // a scan stops a connection that was still being made
+        if (scan && !portal_open && WiFi.status() != WL_CONNECTED && wifi_saved_network().length() > 0) {
+            WiFi.begin();
+        }
+        return;
+    }
+    WiFi.persistent(true);
+    no_network_since = millis();
+    const bool ok = WiFi.status() == WL_CONNECTED;
+    Serial.printf("wifi: network received through the cable: %s\n", ok ? "connected" : "did not connect");
+    if (ok) {
+        station_config joined;
+        if (!wifi_station_get_config(&joined) || !wifi_station_set_config(&joined)) {
+            Serial.println("ERROR: the network was not saved to flash");
+        }
+        return;
+    }
+    // the one that was there comes back; if it does not connect, the portal opens by itself (wifi_update)
+    if (old_network.length() > 0) {
+        WiFi.begin(old_network.c_str(), old_key.length() > 0 ? old_key.c_str() : nullptr);
+        Serial.printf("wifi: back to %s\n", old_network.c_str());
+    } else {
+        WiFi.disconnect();
+        portal_start("the network of the cable did not connect");
+    }
+}
+#else
+static void improv_packet() {
+    splitter.wipe();
+    Serial.println("improv: not in this build (the heatlatch-cloud env of platformio.ini brings it); use the portal");
+}
+#endif
+
 static void serial_update() {
+    if (!Serial.available()) splitter.idle(millis());
     while (Serial.available()) {
-        char c = (char)Serial.read();
+        const uint8_t b = (uint8_t)Serial.read();
+        switch (splitter.feed(b, serial_line.length() == 0)) {
+            case SerialSplitter::Take::held: continue;
+            case SerialSplitter::Take::packet: improv_packet(); continue;
+            case SerialSplitter::Take::console: break;
+        }
+        const char c = (char)b;
         if (c == '\n' || c == '\r') {
             command_run(serial_line);
             serial_line = "";
@@ -1313,6 +1455,9 @@ static void serial_update() {
             serial_line += c;
         }
     }
+#ifdef HEATLATCH_CLOUD
+    DevUIImprov.loop();  // a pairing link that was waiting for the cloud
+#endif
 }
 
 void setup() {
@@ -1328,6 +1473,9 @@ void setup() {
     pinMode(LED_PIN, OUTPUT);
 
     Serial.begin(115200);
+#ifdef HEATLATCH_CLOUD
+    DevUIImprov.begin(improv_port, "HeatLatch");
+#endif
     Serial.println();
     Serial.println("heatlatch starting (cool on relay 1/GPIO13, heat on relay 2/GPIO12, sensor on GPIO5)");
     // Why it restarted: power, external reset, hardware/software watchdog or exception (with the
@@ -1370,6 +1518,9 @@ void loop() {
     sensor_update(now);
     button_update(now);
     serial_update();
+    // a network given through the cable holds serial_update() for up to 20 s: with the old `now`, what it leaves with
+    // the time of its end would look 49 days old
+    now = millis();
     relays_update(now);
     wifi_update(now);
     if (portal_requested_at != 0 && now - portal_requested_at >= 1000) {
