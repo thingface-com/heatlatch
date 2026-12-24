@@ -54,6 +54,8 @@ check(situation(en, 'online', 15, null).live && !situation(en, 'online', 16, nul
 check(situation(en, 'online', 16, null).note === '', 'no news from the board: no box, only the look of the last known state');
 // the box at the top is only for what is about the tab; the board offline has none (ThingFace's own bar says it)
 check(same(situation(pt, 'offline', 40, null), { live: false, note: '', say: pt.boardOffline }), 'offline: no box');
+check([en, pt].every((L) => !/disconnected|offline|desconectada/i.test(L.boardOffline + L.cannotSave)),
+  'offline: ThingFace\'s bar says that the board is offline, and the page does not repeat it');
 check(situation(en, 'reconnecting', null, null).note === en.noCloud, 'reconnecting: the box about the cloud');
 check(situation(en, 'closed', null, 'revoked').note === 'Session closed (revoked).' &&
   situation(pt, 'closed', null, 'revoked').note === 'Sessão encerrada (revoked).', 'closed: the box, with the reason');
@@ -72,7 +74,7 @@ check(/x\.code === 'NOT_FOUND' \? ''/.test(html) && /show\(\$\('last'\), ok \|\|
   'no table yet is not an error, and nothing known of the board hides the empty chart');
 // why Save is off
 check(blocked(pt, 'online', true, null) === '' && blocked(pt, 'online', false, null) === pt.awaiting &&
-  blocked(pt, 'offline', false, null) === 'Placa desconectada: não dá para salvar agora.' &&
+  blocked(pt, 'offline', false, null) === 'Não dá para salvar agora.' &&
   blocked(pt, 'reconnecting', false, null) === pt.noCloud && blocked(pt, 'closed', false, 'x') === pt.closed('x') &&
   blocked(pt, 'connecting', true, null) === pt.connecting, 'the reason Save is off, in each state');
 
