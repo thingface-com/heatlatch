@@ -123,6 +123,7 @@ While the portal is open, port 80 belongs to it: the thermostat's pages are back
 {
   "temperature": 26.44,
   "sensor": "ok",
+  "sensor_errors": 0,
   "cool": {"enabled": true, "on_at": 28.0, "off_at": 27.0, "min_off_s": 60, "on_if_sensor_fails": false,
            "state": "off", "relay": false, "wait_s": 0},
   "heat": {"enabled": false, "on_at": 24.0, "off_at": 25.0, "min_off_s": 10, "on_if_sensor_fails": false,
@@ -136,6 +137,8 @@ While the portal is open, port 80 belongs to it: the thermostat's pages are back
 }
 ```
 
+- `sensor_errors` counts the bad readings since the boot (there is one reading every 0.8 s). It should stay still: a
+  number that grows points to the cable or the sensor.
 - With no valid reading, `temperature` is `null` and `sensor` is `"reading"` (at boot) or `"fault"`.
 - `state` is `disabled`, `on`, `off` or `waiting`; `relay` is what is on the pin.
 - `wait_s`: seconds until the minimum off time allows the relay to turn on again (since its last turn-off or the
@@ -228,4 +231,5 @@ node page_test.mjs
 | `src/cloud_schedule.h` | when the state is sent to the cloud |
 | `web/index.html` | the page served from the cloud |
 | `cloud_pio.py` | the build step that packs the ThingFace library (the `heatlatch-cloud` env) |
+| `onewire_iram.py` | the build step that puts the timing of the DS18B20 in IRAM |
 | `tests/` | the tests that run on a PC |

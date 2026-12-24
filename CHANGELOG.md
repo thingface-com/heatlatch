@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4
+
+- **Steady readings of the DS18B20.** The timing-critical part of the OneWire library ran from the flash of the ESP8266, and
+  a cache miss in the middle of a bit made the reading fail. It depended on where each build put the code: on a real
+  board, 0.4.3 lost the sensor for seconds at a time. That code now runs from IRAM (`firmware/onewire_iram.py`).
+- `GET /state` has `sensor_errors`, the bad readings since the boot: a number that grows points to the cable or the sensor.
+
 ## 0.4.3
 
 - **The board no longer resets during an update when its local pages are being used.** The local pages are off while a new

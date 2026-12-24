@@ -86,7 +86,8 @@ static Config config = DEFAULT_CONFIG;
 // Only SENSOR_FAILURES_MAX bad readings in a row count as a failure.
 static float temperature = NAN;
 static bool sensor_failed = false;
-static uint8_t sensor_failures = 0;
+static uint8_t sensor_failures = 0;   // in a row
+static uint32_t sensor_errors = 0;     // since the boot: tells a bad cable from a sensor that is gone
 static uint32_t conversion_started = 0;
 
 // off_since_ms = 0: the wait before turning on counts from boot (it protects the compressor in a
@@ -240,14 +241,14 @@ bool heatlatch_relays_on() {
 int heatlatch_state_json(char* body, size_t cap) {
     bool valid = !sensor_failed && !isnan(temperature);
     return snprintf(body, cap,
-             "{\"temperature\":%s,\"sensor\":\"%s\","
+             "{\"temperature\":%s,\"sensor\":\"%s\",\"sensor_errors\":%lu,"
              "\"cool\":{\"enabled\":%s,\"on_at\":%.1f,\"off_at\":%.1f,\"min_off_s\":%u,\"on_if_sensor_fails\":%s,"
              "\"state\":\"%s\",\"relay\":%s,\"wait_s\":%lu},"
              "\"heat\":{\"enabled\":%s,\"on_at\":%.1f,\"off_at\":%.1f,\"min_off_s\":%u,\"on_if_sensor_fails\":%s,"
              "\"state\":\"%s\",\"relay\":%s,\"wait_s\":%lu},"
              "\"wifi_rssi\":%d,\"ip\":\"%s\",\"uptime_s\":%lu,"
              "\"reset_reason\":\"%s\",\"reset_detail\":\"%s\",\"heap\":%u}",
-             valid ? String(temperature, 2).c_str() : "null", sensor_state(),
+             valid ? String(temperature, 2).c_str() : "null", sensor_state(), (unsigned long)sensor_errors,
              config.cool.enabled ? "true" : "false", config.cool.on_at, config.cool.off_at, config.cool.min_off_s,
              config.cool.on_if_sensor_fails ? "true" : "false", relay_status(0),
              relays[0].state.on ? "true" : "false", (unsigned long)relay_wait_s(0),
@@ -1178,7 +1179,7 @@ static void sensor_update(uint32_t now) {
             sensor_failed = false;
             Serial.println("sensor ok");
         }
-    } else if (sensor_failures < SENSOR_FAILURES_MAX && ++sensor_failures == SENSOR_FAILURES_MAX) {
+    } else if (sensor_errors++, sensor_failures < SENSOR_FAILURES_MAX && ++sensor_failures == SENSOR_FAILURES_MAX) {
         sensor_failed = true;
         Serial.printf("ERROR: no sensor reading (last %.2f); cool goes %s, heat goes %s\n", t,
                       config.cool.enabled && config.cool.on_if_sensor_fails ? "on" : "off",
