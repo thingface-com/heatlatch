@@ -74,7 +74,7 @@ of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two 
 - **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days in the account
   of the board's owner, never shown to a guest. The samples go in packets of up to 5 minutes, or right away with the page open.
   512 B of RAM hold 112 samples not yet confirmed: 1 h 52 min without the cloud; past that, the oldest are lost. A power cut
-  loses the ones in memory. The product needs the history turned on; ThingFace's own *History* screen draws it.
+  loses the ones in memory. They go on being made with the Wi-Fi portal open. The product needs the history turned on; ThingFace's own *History* screen draws it.
 - The chart of the page still comes from the `temperature` table, below.
 - Webhooks and the event stream do not count as a tab open: with the page closed, the board sends no state.
 
@@ -282,6 +282,17 @@ With **0.6.0** (the contract, SDK 1.32.0) against 0.5.0, on the same bench board
 | the same, right after an update with `GET /state` requested without a pause | 6.0 KB | 6.2 KB |
 | Wi-Fi out for 8 s | back by itself, 4 of 4 | 3 of 3 |
 | an update over the cloud, from the offer to the page live again | 38 to 40 s | 41 s (back from 0.6.0) |
+
+With **0.7.0** (the history) against 0.6.1, SDK 1.32.1, three updates of each in turns, with the page open and `GET /state` requested without a
+pause, the worst case known:
+
+| What | 0.7.0 | 0.6.1 |
+|---|---|---|
+| lowest free heap since the boot | 5.1, 5.5 and 5.6 KB | 7.2, 4.9 and 7.3 KB |
+| free heap with the page open | 15.6 to 15.7 KB | 14.6 to 16.0 KB |
+| lowest free stack, of 4 KB | 1.3 to 1.4 KB | 1.4 KB |
+
+Without the network for 18 min, 0.7.0 delivered every sample afterwards, one a minute: 21 of 21 since the boot.
 
 With **SDK 1.13.0 or earlier**, not measured again since:
 
