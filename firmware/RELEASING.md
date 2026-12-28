@@ -16,6 +16,7 @@ publishing key (console: product, *Publish keys*), never in the repository.
 |---|---|
 | the cloud page (`web/`) | `devui publish web`: every board gets it at once, whatever its firmware |
 | the pages the board serves (`src/main.cpp`, `src/page_style.h`) and everything else in `src/` | a new release of the firmware |
+| the contract of the state (`contract/`) | `devui contract push`, then the page, then the firmware ([CLOUD.md](CLOUD.md#the-contract)) |
 | the `temperature` table (`tables.json`) | `devui tables push` ([CLOUD.md](CLOUD.md#the-temperature-table)) |
 
 A text or a screen that exists in both interfaces has to be changed in both.
@@ -23,7 +24,7 @@ A text or a screen that exists in both interfaces has to be changed in both.
 ## 1. Before the build
 
 1. Raise `custom_heatlatch_version` in `platformio.ini` and write the [changelog](../CHANGELOG.md).
-2. Run the three tests ([README](README.md#tests-on-a-pc)).
+2. Run the tests ([README](README.md#tests-on-a-pc)).
 3. Build both envs, `heatlatch` and `heatlatch-cloud`. The second must say `OTA on`; without the product's keys in
    `platformio_local.ini`, it makes a paired board leave its account ([CLOUD.md](CLOUD.md#build)).
 
@@ -66,6 +67,7 @@ devui firmware publish .pio/build/heatlatch-cloud/firmware.bin --chip esp8266 --
 devui firmware flash-pack --release N --part app:0x0 --project-key pk_... --key-file KEY
 ```
 
+- With a new version of the contract, `devui contract push` comes before all of them.
 - The first line only when `web/` changed. The page has to work with the versions still installed; when it cannot, publish
   it with `--min-firmware` ([CLOUD.md](CLOUD.md#publishing-the-interface)).
 - The second creates release `N`. It installs nothing.

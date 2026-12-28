@@ -1,7 +1,7 @@
 // HeatLatch on the ThingFace cloud (CLOUD.md). The page (web/index.html, published to the product
 // with `devui publish`; with custom_heatlatch_ui = firmware, embedded as devui_bundle.h) shows the
-// dashboard and the settings; from here go the state (the JSON of GET /state) and the replies to
-// the settings requests.
+// dashboard and the settings; from here go the state (the contract of contract/heatlatch.v1.json) and
+// the replies to the settings requests.
 //
 // Rules:
 //   - the SDK runs by itself, in a recurrent function of the core (after each loop() and inside
@@ -32,7 +32,6 @@ void cloud_print() {
 #ifdef HEATLATCH_UI_IN_FIRMWARE
 #include "devui_bundle.h"
 #endif
-#include "cloud_schedule.h"
 
 #ifdef UMM_STATS_FULL
 extern "C" {
@@ -91,12 +90,12 @@ static char owner_locale[8];
 static volatile uint8_t owner_locale_news = 0;
 
 // the loop's
-static CloudSchedule schedule;
+static uint16_t tabs = 0;  // open tabs, for the serial console
 static bool active = false;
 static bool tried = false;
 static uint32_t tried_at = 0;
-static char state[700];  // the JSON of /state (worst case ~480 B)
-static uint32_t states_sent = 0, sends_refused = 0, requests = 0;
+static devui_err_t publish_result = ESP_OK;  // of the last DevUI.publish
+static uint32_t requests = 0;
 
 // The record in the product's "temperature" table, every 5 min with the cloud online. With no
 // cloud, no sensor reading or no clock, that record is skipped (the SDK's offline queue is not
@@ -176,10 +175,7 @@ static void on_event(const devui_event_t* ev, void*) {
         return;
     }
     if (ev->type == DEVUI_EV_OFFLINE) generation = generation + 1;
-    if (ev->type != DEVUI_EV_OFFLINE && ev->type != DEVUI_EV_SESSION_OPEN && ev->type != DEVUI_EV_SESSION_CLOSE &&
-        ev->type != DEVUI_EV_TX_READY) {
-        return;
-    }
+    if (ev->type != DEVUI_EV_OFFLINE && ev->type != DEVUI_EV_SESSION_OPEN && ev->type != DEVUI_EV_SESSION_CLOSE) return;
     uint8_t tail = events_tail;
     if ((uint8_t)(tail - events_head) >= EVENTS) {
         dropped = dropped + 1;
@@ -226,20 +222,19 @@ static void events_handle() {
         events_head = events_head + 1;
         switch (e.type) {
             case DEVUI_EV_OFFLINE:
-                schedule.offline();
+                tabs = 0;  // the ones that remain come back as SESSION_OPEN on reconnection
                 Serial.println(F("cloud: offline"));
                 break;
             case DEVUI_EV_SESSION_OPEN:
-                schedule.session_opened(e.session);
+                tabs++;
                 Serial.printf_P(PSTR("cloud: tab %u opened%s (%u open)\n"), (unsigned)e.session,
-                                e.reopened ? " again" : "", (unsigned)schedule.sessions());
+                                e.reopened ? " again" : "", (unsigned)tabs);
                 break;
             case DEVUI_EV_SESSION_CLOSE:
-                schedule.session_closed(e.session);
+                if (tabs > 0) tabs--;
                 Serial.printf_P(PSTR("cloud: tab %u closed (%u open)\n"), (unsigned)e.session,
-                                (unsigned)schedule.sessions());
+                                (unsigned)tabs);
                 break;
-            case DEVUI_EV_TX_READY: schedule.ready(); break;
         }
     }
 }
@@ -298,12 +293,22 @@ bool cloud_downloading() {
     return ota_on && active && DevUI.status() == DEVUI_STATUS_ONLINE && DevUIOta.state() == DEVUI_OTA_DOWNLOADING;
 }
 
+// The state, by the contract: the SDK copies the values and sends by itself, only with a tab open, the whole state to
+// the tab that opens and then what changed. Called at every loop: the pace is the contract's.
+static void state_publish() {
+    HeatlatchState s = {};
+    heatlatch_state_fill(s);
+    const devui_err_t r = DevUI.publish(s);
+    if (r != publish_result) Serial.printf_P(PSTR("cloud: DevUI.publish: error %d\n"), (int)r);
+    publish_result = r;
+}
+
 static void begin(uint32_t now) {
     tried = true;
     tried_at = now;
     events_head = events_tail;
     for (Request& p : slots) p.full = false;
-    schedule.offline();
+    tabs = 0;
     DevUI.onMessage(on_message);
     DevUI.onEvent(on_event);
     uint32_t heap = ESP.getFreeHeap();
@@ -318,6 +323,7 @@ static void begin(uint32_t now) {
 #ifdef THINGFACE_PROJECT_KEY
     cfg.project_key = THINGFACE_PROJECT_KEY;
 #endif
+    state_publish();  // before begin: the first connection already announces the contract
     devui_err_t r = DevUI.begin(cfg);  // first boot: creates the key and prints the pairing code on the serial console
     active = r == ESP_OK;
     Serial.printf_P(PSTR("cloud: DevUI.begin: %s (error %d), device_id %s, heap %u -> %u\n"),
@@ -330,7 +336,7 @@ void cloud_pause(const char* reason) {
     devui_err_t r = DevUI.stop();
     active = false;
     tried = false;  // back as soon as the portal closes and the network is up
-    schedule.offline();
+    tabs = 0;
     Serial.printf_P(PSTR("cloud: stopped (%s): error %d\n"), reason, (int)r);
 }
 
@@ -381,22 +387,7 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open) {
 #ifndef RECORD_DISABLED  // only to measure on the bench without the database
     if (DevUI.status() == DEVUI_STATUS_ONLINE) record_maybe(now);
 #endif
-    if (schedule.sessions() > 0 && DevUI.status() == DEVUI_STATUS_ONLINE) {
-        uint32_t signature = heatlatch_state_signature();
-        int32_t target = schedule.decide(now, signature);
-        if (target != CloudSchedule::NONE) {
-            int n = heatlatch_state_json(state, sizeof(state));
-            devui_err_t r = n > 0 && n < (int)sizeof(state)
-                                ? DevUI.send((uint16_t)target, state, (size_t)n, DEVUI_TEXT | DEVUI_STATE)
-                                : (devui_err_t)-1;
-            schedule.sent(now, target, signature, r == ESP_OK);
-            if (r == ESP_OK) {
-                states_sent++;
-            } else {
-                sends_refused++;  // again in 1 s, or at TX_READY: the state is absolute
-            }
-        }
-    }
+    state_publish();
     uint32_t us = micros() - t0;
     if (us > step_longest_us) step_longest_us = us;
 }
@@ -407,11 +398,10 @@ void cloud_print() {
     uint32_t free_heap = 0, largest = 0;
     uint8_t frag = 0;
     ESP.getHeapStats(&free_heap, &largest, &frag);
-    Serial.printf_P(PSTR("cloud: %s, device_id %s, tabs %u, states sent %lu (refused %lu), requests %lu, "
+    Serial.printf_P(PSTR("cloud: %s, device_id %s, tabs %u, publish %d, requests %lu, "
                          "dropped %lu, not requests %lu, heap %u (largest block %u)\n"),
                     (unsigned)s < 3 ? NAMES[s] : "?", active && DevUI.deviceId() ? DevUI.deviceId() : "-",
-                    (unsigned)schedule.sessions(), (unsigned long)states_sent, (unsigned long)sends_refused,
-                    (unsigned long)requests, (unsigned long)dropped, (unsigned long)ignored, (unsigned)free_heap,
+                    (unsigned)tabs, (int)publish_result, (unsigned long)requests, (unsigned long)dropped, (unsigned long)ignored, (unsigned)free_heap,
                     (unsigned)largest);
     static const char* const PHASES[] = {"idle", "downloading", "promoted", "confirming"};
     devui_ota_phase_t phase = ota_on ? DevUIOta.state() : DEVUI_OTA_IDLE;

@@ -26,26 +26,51 @@ and the button stay as they are. Without the `heatlatch-cloud` env, none of this
   events) and the loop handles them. A message that is not a request is counted and dropped in the callback, without
   taking a request's slot. The `cloud` serial command shows the state, the heap and the **longest interval between two
   `loop()`** since the last query (what the relays waited), plus the longest step of the cloud code itself.
+- **The state** goes by a binary contract ([`contract/heatlatch.v1.json`](contract/heatlatch.v1.json)): the firmware fills a struct at every
+  loop (`heatlatch_state_fill`, `main.cpp`) and the SDK sends only what changed. See "The contract".
 - **Writing:** the cloud never writes the configuration directly. A request goes through `heatlatch_apply_settings`
   (`main.cpp`): `config_from_json` → `config_from_fields` (`src/settings.h`, the same function as `POST /settings`) →
   `config_apply` → `config_validate`.
 
-## Messages (JSON as text, each well under 1 KB)
+## Messages (JSON as text, but for the state)
 
 | Direction | When | Content |
 |---|---|---|
-| board → tabs | to a tab that opens (only to it); with a tab open, at every change of relay, sensor or configuration (at most once every 300 ms) and every 5 s; **with no tab open, nothing** | the same JSON as `GET /state`, flagged as state (`DEVUI_STATE`) |
+| board → tabs | the whole state to a tab that opens and once a minute; a change of relay, sensor status or configuration right away, and of the rest every 5 s; with nothing changed, a sign of life every 10 s; **with no tab open, nothing** | the fields of `GET /state`, in binary, by the contract |
 | page → board | Save, as a request | `{"c_enabled":true,"c_on":"28.0","c_off":"27.0","c_min_off":"60","c_fail":false,"h_enabled":...}`: the fields of `POST /settings`, with the checkboxes as `true`/`false` and the numbers as the text typed (empty and garbage are rejected by the same rule; a decimal comma is accepted) |
 | board → page | the reply to the request | `{"r":"ok"}` or a rejection code: `cool_range`, `cool_order`, `heat_range`, `heat_order`, `min_off`, `overlap`, `both_on_fault`, `number`; and `invalid` when the text is not the expected object |
 | board → cloud | every 5 min, with the cloud online | one record in the product's `temperature` table (`dbInsert`, `device` scope) |
 | page → cloud | on opening and every 5 min | the last hour of the `temperature` table (`dev.db`), for the chart |
 
-A send refused by the SDK (queue full, quota) goes again in 1 s or at `TX_READY`, always with the current state. A
+A
 request from before a disconnection, or older than 10 s, gets no reply (the page has already reported a `TIMEOUT`). A
 read-only account sees the settings disabled, with a note, and does not get the Save button.
 
 On the settings page, a rejection marks the field it is about and moves the focus to it; `invalid`, an unknown code or
 no answer goes in the bar next to Save. The page does not check the rules by itself: the board decides.
+
+## The contract
+
+`contract/heatlatch.v1.json` says which values the board sends, their types and their pace. A whole state takes at most 141 B
+of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two files are made from it:
+`src/heatlatch_contract.h`, the struct the firmware fills, and `web/heatlatch_contract.js`, what the page reads it with.
+
+- **The names are the ones of `GET /state`**, so the page handles both formats with the same code: the boards on 0.5.0 or
+  earlier still send the JSON.
+- **To change a field**, copy the file to `heatlatch.v2.json` with `"version": 2`, keep the old one and generate again with
+  all of them. A registered version never changes, and a page without the version of a board cannot read it. The build
+  stops if the generated files are not the ones the contracts give.
+
+  ```sh
+  python -B <sdk>/tools/devui.py contract gen contract/*.json --c src/heatlatch_contract.h --js web/heatlatch_contract.js
+  ```
+- **Register the version** in the product before a firmware with it reaches the boards:
+
+  ```sh
+  python -B <sdk>/tools/devui.py contract push contract/heatlatch.v1.json --project-key <pk_...> --key-file <path to your publishing key>
+  ```
+- The contract has no history: the chart comes from the `temperature` table, below.
+- Webhooks and the event stream do not count as a tab open: with the page closed, the board sends no state.
 
 ## The `temperature` table
 
@@ -120,11 +145,12 @@ The page has no product name and no online/offline badge: ThingFace's own bar sh
 
 ## Build
 
-You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), version 1.30.0, and, to bind the board to
+You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), at the commit `b113af9` until version 1.32.0 is released, and, to bind the board to
 a product, the product's keys from the ThingFace portal.
 
 ```sh
-git clone --branch v1.30.0 https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
+git clone https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
+git -C thingface-sdk checkout b113af9
 cp platformio_local.ini.example platformio_local.ini     # then set the SDK path and your product's keys
 python -m platformio run -e heatlatch-cloud
 ```
@@ -154,8 +180,9 @@ python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
   | `custom_thingface_endpoint`, `custom_thingface_roots` | `THINGFACE_ENDPOINT`, `THINGFACE_ROOTS` | a test endpoint and its root certificates (PEM); they go together |
   | `custom_cloud_flags` | — | extra compiler flags for this machine only |
 
-- **ThingFace SDK 1.30.0** is the version this firmware is built with. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B
-  here: the first holds the state message, the second also the signed HELLO transcript, which takes at most 444 B in
+- **The SDK at `b113af9`** is what this firmware is built with: the first with the contract that also survives a reconnection
+  with little memory. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
+  second holds the signed HELLO transcript, which takes at most 444 B in
   this firmware (521 B with the interface embedded).
 - **Keep the same project key on a paired board.** The SDK remembers the project key in the board's flash (the first
   boot with this SDK only stores it). A firmware flashed later with another key, or with none, makes the board leave its
@@ -194,7 +221,7 @@ python -B <sdk>/tools/devui.py publish web --project-key <pk_...> --key-file <pa
 
 The page and the firmware have to speak the same protocol. When a new page needs a new firmware, publish it with
 `--min-firmware <X.Y.Z>`: the boards on an older firmware keep the page they had and get the new one as they update.
-(The option is in the `main` of the SDK, not in 1.30.0.)
+(The option is not in the SDK 1.30.0.)
 
 ## Updates over the cloud (OTA)
 

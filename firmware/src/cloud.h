@@ -6,11 +6,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef HEATLATCH_CLOUD
+#include <DevUI.h>
+
+#include "heatlatch_contract.h"  // made from contract/ by devui contract gen (cloud_pio.py checks it)
+#endif
+
 // --- What main.cpp gives the cloud ---
-// the state, the same JSON as GET /state (returns the size, like snprintf)
-int heatlatch_state_json(char* body, size_t cap);
-// changes when relays, sensor or configuration change
-uint32_t heatlatch_state_signature();
+#ifdef HEATLATCH_CLOUD
+// the state, in the struct of the contract; it comes zeroed
+void heatlatch_state_fill(HeatlatchState& state);
+#endif
 // the only path by which the cloud writes: the POST /settings fields as JSON ->
 // config_from_fields -> config_apply (config_validate). Returns the /config?r= code.
 const char* heatlatch_apply_settings(const char* json, size_t n);
@@ -28,7 +34,7 @@ void heatlatch_owner_locale(const char* locale);
 
 #ifdef HEATLATCH_CLOUD
 // At the end of each loop(): starts the SDK when the network comes up (outside the portal), handles
-// the messages and sends the state to the open tabs. It never waits.
+// the messages and hands the state to the SDK. It never waits.
 void cloud_update(uint32_t now, bool wifi_connected, bool portal_open);
 // Stops the SDK before the Wi-Fi portal opens (the portal may block ~20 s while it tests a network
 // and needs the memory); cloud_update starts it again afterwards.

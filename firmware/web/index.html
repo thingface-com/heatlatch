@@ -224,6 +224,7 @@ body { font-family: var(--tf-font-sans, system-ui, sans-serif); }
 
 <script type="module">
 import { connect } from '/_devui/v1.js';
+import contract from './heatlatch_contract.js';
 const $ = (id) => document.getElementById(id);
 
 // <testable> (tests/page_test.mjs reads this block: the texts, the language choice, the connection status, the elapsed
@@ -859,7 +860,11 @@ const kept = () => {
 kept();
 user(dev.user);
 dev.on('user', user);
+// The state by the contract (firmware 0.6.0 on): the same object as the JSON of the boards before it, with the counters
+// already of now. It comes at each change and at each sign of life; live is false for the one the cloud kept.
+dev.contract?.(contract).on('state', (s, { live: fromBoard, at }) => arrived(s, at, fromBoard));
 dev.on('message', (m) => {
+  if (m instanceof ArrayBuffer) return;  // a message of the contract
   if (dev.lastKnown) keptAt = dev.lastKnown.at;
   arrived(m);
 });

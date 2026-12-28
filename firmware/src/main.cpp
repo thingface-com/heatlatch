@@ -19,7 +19,6 @@
 #endif
 
 #include "cloud.h"
-#include "cloud_schedule.h"
 #include "control.h"
 #include "i18n.h"
 #include "page_style.h"
@@ -247,10 +246,10 @@ bool heatlatch_relays_on() {
     return relays[0].state.on || relays[1].state.on;
 }
 
-// The state as JSON: GET /state and the cloud's state message. With no valid reading,
+// The state as JSON, for GET /state (the cloud gets the same state in binary: heatlatch_state_fill). With no valid reading,
 // "temperature" is null and "sensor" says why ("reading" at boot, "fault" with no sensor).
 // Returns the size, like snprintf.
-int heatlatch_state_json(char* body, size_t cap) {
+static int state_json(char* body, size_t cap) {
     bool valid = !sensor_failed && !isnan(temperature);
     return snprintf(body, cap,
              "{\"temperature\":%s,\"sensor\":\"%s\",\"sensor_errors\":%lu,"
@@ -274,29 +273,54 @@ int heatlatch_state_json(char* body, size_t cap) {
 // GET /state
 static void http_state() {
     char body[700];
-    heatlatch_state_json(body, sizeof(body));
+    state_json(body, sizeof(body));
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", body);
 }
 
-// What changes slowly in the state (relays, sensor, configuration): when it changes, the cloud
-// sends the state right away; the temperature and the rest go at the regular period.
-uint32_t heatlatch_state_signature() {
-    uint32_t h = FNV1A_INIT;
-    for (uint8_t i = 0; i < 2; i++) {
-        const char* status = relay_status(i);
-        h = fnv1a(h, status, strlen(status));
-        h = fnv1a(h, &relays[i].state.on, sizeof(bool));
-        const Control& c = control_of(i);
-        h = fnv1a(h, &c.enabled, sizeof(c.enabled));
-        h = fnv1a(h, &c.on_at, sizeof(c.on_at));
-        h = fnv1a(h, &c.off_at, sizeof(c.off_at));
-        h = fnv1a(h, &c.on_if_sensor_fails, sizeof(c.on_if_sensor_fails));
-        h = fnv1a(h, &c.min_off_s, sizeof(c.min_off_s));
-    }
-    const char* sensor = sensor_state();
-    return fnv1a(h, sensor, strlen(sensor));
+#ifdef HEATLATCH_CLOUD
+static uint8_t relay_code(uint8_t i) {
+    const char* s = relay_status(i);
+    return strcmp(s, "on") == 0        ? HEATLATCH_COOL_STATE_ON
+           : strcmp(s, "waiting") == 0 ? HEATLATCH_COOL_STATE_WAITING
+           : strcmp(s, "off") == 0     ? HEATLATCH_COOL_STATE_OFF
+                                       : HEATLATCH_COOL_STATE_DISABLED;
 }
+
+template <class Side>  // cool and heat: two structs of the contract with the same fields
+static void side_fill(Side& o, uint8_t i) {
+    const Control& c = control_of(i);
+    o.enabled = c.enabled;
+    o.on_at = c.on_at;
+    o.off_at = c.off_at;
+    o.min_off_s = c.min_off_s;
+    o.on_if_sensor_fails = c.on_if_sensor_fails;
+    o.state = relay_code(i);
+    o.relay = relays[i].state.on;
+    o.wait_s = (uint16_t)relay_wait_s(i);
+}
+
+// The same state as GET /state, in the struct of the contract (contract/heatlatch.v1.json).
+void heatlatch_state_fill(HeatlatchState& o) {
+    static_assert(HEATLATCH_COOL_STATE_ON == HEATLATCH_HEAT_STATE_ON &&
+                      HEATLATCH_COOL_STATE_WAITING == HEATLATCH_HEAT_STATE_WAITING &&
+                      HEATLATCH_COOL_STATE_OFF == HEATLATCH_HEAT_STATE_OFF &&
+                      HEATLATCH_COOL_STATE_DISABLED == HEATLATCH_HEAT_STATE_DISABLED,
+                  "cool.state and heat.state have the same values, in the same order");
+    o.temperature = sensor_failed ? NAN : temperature;  // NAN: null on the page
+    o.sensor = sensor_failed ? HEATLATCH_SENSOR_FAULT : isnan(temperature) ? HEATLATCH_SENSOR_READING : HEATLATCH_SENSOR_OK;
+    o.sensor_errors = sensor_errors;
+    side_fill(o.cool, 0);
+    side_fill(o.heat, 1);
+    o.wifi_rssi = (int8_t)WiFi.RSSI();
+    const IPAddress ip = WiFi.localIP();
+    for (uint8_t i = 0; i < 4; i++) o.ip[i] = ip[i];
+    o.uptime_s = millis() / 1000;
+    strncpy(o.reset_reason, reset_reason.c_str(), sizeof(o.reset_reason) - 1);  // o comes zeroed: the '\0' is there
+    strncpy(o.reset_detail, reset_detail, sizeof(o.reset_detail) - 1);
+    o.heap = ESP.getFreeHeap();
+}
+#endif
 
 // --- Pages ---
 

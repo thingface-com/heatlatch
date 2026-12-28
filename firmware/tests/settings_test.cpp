@@ -1,4 +1,4 @@
-// Test of the settings path (form and cloud) and of the cloud schedule, on a PC:
+// Test of the settings path (form and cloud) and of the portal password, on a PC:
 //   c++ -std=c++17 -I../src settings_test.cpp -o settings_test && ./settings_test
 #include <cmath>
 #include <cstdio>
@@ -6,7 +6,6 @@
 #include <map>
 #include <string>
 
-#include "cloud_schedule.h"
 #include "portal_password.h"
 #include "serial_packet.h"
 #include "settings.h"
@@ -187,43 +186,6 @@ int main() {
               std::strcmp(reject_code(Reject::min_off), "min_off") == 0 &&
               std::strcmp(reject_code(Reject::both_on_fault), "both_on_fault") == 0,
           "the rejection codes");
-
-    // the cloud schedule
-    CloudSchedule a;
-    check(a.decide(1000, 1) == CloudSchedule::NONE, "with no tab open, nothing goes out");
-    a.session_opened(7);
-    check(a.decide(1000, 1) == 7, "a tab that opens gets the state right away");
-    a.sent(1000, 7, 1, true);
-    check(a.decide(1200, 1) == CloudSchedule::NONE, "a single tab, already with the state: nothing before the period");
-    check(a.decide(5999, 1) == CloudSchedule::NONE, "nothing before the 5 s");
-    check(a.decide(6000, 1) == CloudSchedule::ALL, "every 5 s, to all");
-    a.sent(6000, CloudSchedule::ALL, 1, true);
-    check(a.decide(6100, 2) == CloudSchedule::NONE, "changed, but less than 300 ms after the last send: it waits");
-    check(a.decide(6300, 2) == CloudSchedule::ALL, "changed: it goes right away (300 ms after the last one)");
-    a.sent(6300, CloudSchedule::ALL, 2, false);
-    check(a.decide(6500, 2) == CloudSchedule::NONE, "refused by the SDK: it waits 1 s");
-    check(a.decide(7300, 2) == CloudSchedule::ALL, "refused: again 1 s later");
-    a.sent(7300, CloudSchedule::ALL, 2, false);
-    a.ready();
-    check(a.decide(7400, 2) == CloudSchedule::ALL, "TX_READY: again right away");
-    a.sent(7400, CloudSchedule::ALL, 2, true);
-    a.session_opened(9);
-    check(a.decide(7500, 2) == 9, "a second tab: the state only to it");
-    a.sent(7500, 9, 2, true);
-    check(a.decide(7600, 2) == CloudSchedule::NONE, "after it, the period of the others goes on");
-    check(a.decide(12400, 2) == CloudSchedule::ALL, "the period counts from the last send to all");
-    a.session_closed(7);
-    a.session_closed(9);
-    check(a.sessions() == 0 && a.decide(20000, 3) == CloudSchedule::NONE, "tabs closed: nothing goes out");
-    a.session_closed(9);
-    check(a.sessions() == 0, "closing one too many does not go negative");
-    for (uint16_t i = 1; i <= 5; i++) a.session_opened(i);
-    check(a.decide(21000, 3) == CloudSchedule::ALL, "five tabs at once: to all");
-    a.offline();
-    check(a.sessions() == 0 && a.decide(22000, 3) == CloudSchedule::NONE, "OFFLINE: no tab counts");
-    a.session_opened(3);
-    a.session_closed(3);
-    check(a.decide(23000, 3) == CloudSchedule::NONE, "a tab that opened and closed before the send: nothing");
 
     // --- the serial port: the console and Improv's packets ---
     {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- **The state goes to the cloud in binary, by a contract** (`firmware/contract/heatlatch.v1.json`): only what changed, at most
+  141 B for a whole state, against about 450 B of the JSON. The page reads both formats, so boards on earlier versions keep
+  working with it.
+- `GET /state`, the settings requests and the `temperature` table are unchanged.
+- With the page closed, the board sends no state, as before.
+- Built with the ThingFace SDK at `b113af9` (1.32.0, when released).
+
 ## 0.5.0
 
 - **The Wi-Fi portal has one password per board**, drawn on the first boot and kept in flash (it was `heatlatch` on every

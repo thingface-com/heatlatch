@@ -8,6 +8,7 @@
 # The paths belong to the machine: they live in platformio_local.ini (not in git; template in
 # platformio_local.ini.example) or in the THINGFACE_SDK, THINGFACE_LIB, THINGFACE_ENDPOINT and
 # THINGFACE_ROOTS environment variables. Everything written here goes under .pio, which git ignores.
+import glob
 import os
 import shutil
 import subprocess
@@ -79,6 +80,14 @@ elif ui == "cloud":
 else:
     stop(f"custom_heatlatch_ui is 'cloud' or 'firmware'; now: {ui}")
 env.Append(CPPPATH=[CLOUD])  # noqa: F821
+
+# The contract of the state (contract/*.json): the firmware's header and the page's module are made from it. If one of the
+# three changed without the others, the build stops here.
+if sdk:
+    run([os.path.join(sdk, "tools", "devui.py"), "contract", "gen",
+         *sorted(glob.glob(os.path.join(PROJECT, "contract", "*.json"))),
+         "--c", os.path.join(PROJECT, "src", "heatlatch_contract.h"),
+         "--js", os.path.join(PROJECT, "web", "heatlatch_contract.js"), "--check"])
 
 # The firmware version (the one the portal shows and the OTA release carries) and updates over the
 # cloud. The product's firmware PUBLIC key (portal: Product > Firmware > Firmware key, 64 hex digits)

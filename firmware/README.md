@@ -220,14 +220,17 @@ drivers refuse to open the port.
 ### Tests on a PC
 
 The relay decision, the validation of the settings, the button and the language choice are in `src/control.h`,
-`src/settings.h`, `src/cloud_schedule.h` and `src/i18n.h`, free of Arduino, and are tested on a PC with any C++17
-compiler; the cloud page has its own test, with Node.js:
+`src/settings.h` and `src/i18n.h`, free of Arduino, and are tested on a PC with any C++17
+compiler; the cloud page has its own tests, with Node.js (the last one also needs Chrome, Playwright for Python and a checkout of
+`thingface-js`, for its simulator; it opens the page against a simulated board, in each of the two formats of the state):
 
 ```sh
 cd tests
 c++ -std=c++17 -I../src control_test.cpp -o control_test && ./control_test
 c++ -std=c++17 -I../src settings_test.cpp -o settings_test && ./settings_test
 node page_test.mjs
+python page_contract.py <thingface-js> contract
+python page_contract.py <thingface-js> json
 ```
 
 ## Source layout
@@ -241,8 +244,8 @@ node page_test.mjs
 | `src/i18n.h` | the language choice |
 | `src/portal_password.h` | the password of the Wi-Fi portal, one per board |
 | `src/serial_packet.h` | tells Improv's packets from what is typed on the serial console |
-| `src/cloud.cpp`, `src/cloud.h` | the ThingFace cloud: state messages, settings requests, records, OTA |
-| `src/cloud_schedule.h` | when the state is sent to the cloud |
+| `src/cloud.cpp`, `src/cloud.h` | the ThingFace cloud: the state, settings requests, records, OTA |
+| `contract/`, `src/heatlatch_contract.h` | the binary contract of the state, and the header made from it |
 | `web/index.html` | the page served from the cloud |
 | `cloud_pio.py` | the build step that packs the ThingFace library (the `heatlatch-cloud` env) |
 | `onewire_iram.py` | the build step that puts the timing of the DS18B20 in IRAM |
