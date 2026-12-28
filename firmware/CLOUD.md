@@ -71,8 +71,8 @@ of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two 
   ```
 - **The state the cloud keeps is the last whole one**, up to a minute old: a board that loses its power right after a change may show, on
   a reloaded page, the values from before it (with their time).
-- **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days in the account
-  of the board's owner, never shown to a guest. The samples go in packets of up to 5 minutes, or right away with the page open.
+- **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days. The people of the
+  owner's account and the guests invited as administrators see it; the other guests do not. The samples go in packets of up to 5 minutes, or right away with the page open.
   512 B of RAM hold 112 samples not yet confirmed: 1 h 52 min without the cloud; past that, the oldest are lost. A power cut
   loses the ones in memory. They go on being made with the Wi-Fi portal open. The product needs the history turned on; ThingFace's own *History* screen draws it.
 - The chart of the page still comes from the `temperature` table, below.
