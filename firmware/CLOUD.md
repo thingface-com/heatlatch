@@ -69,6 +69,8 @@ of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two 
   ```sh
   python -B <sdk>/tools/devui.py contract push contract/heatlatch.v1.json --project-key <pk_...> --key-file <path to your publishing key>
   ```
+- **The state the cloud keeps is the last whole one**, up to a minute old: a board that loses its power right after a change may show, on
+  a reloaded page, the values from before it (with their time).
 - The contract has no history: the chart comes from the `temperature` table, below.
 - Webhooks and the event stream do not count as a tab open: with the page closed, the board sends no state.
 
@@ -259,6 +261,17 @@ With **0.5.0** (OTA on, the page in the cloud), on the bench and on a board with
 | an update over the cloud, from the offer to the new version running | 75 to 85 s |
 | a wrong Wi-Fi password over the cable, until the board is back on its network | 27 s |
 | bad readings of the DS18B20 | none in 71 min (one reading every 0.8 s) |
+
+With **0.6.0** (the contract, SDK 1.32.0) against 0.5.0, on the same bench board, with a simulated sensor:
+
+| What | 0.6.0 | 0.5.0 |
+|---|---|---|
+| free heap, online with no tab | 16.1 to 16.6 KB (largest block 15.6 to 15.8 KB) | 16.3 to 16.9 KB (15.5 to 16.2 KB) |
+| free heap with the page open | 16.0 to 16.2 KB with 1 tab, 16.2 KB with 4 (largest block 13.4 to 16.0 KB) | 15.9 to 16.2 KB with 1 tab (14.4 to 14.8 KB) |
+| lowest free heap while a connection opens | 6.6 to 7.4 KB | 6.7 to 7.5 KB |
+| the same, right after an update with `GET /state` requested without a pause | 6.0 KB | 6.2 KB |
+| Wi-Fi out for 8 s | back by itself, 4 of 4 | 3 of 3 |
+| an update over the cloud, from the offer to the page live again | 38 to 40 s | 41 s (back from 0.6.0) |
 
 With **SDK 1.13.0 or earlier**, not measured again since:
 
