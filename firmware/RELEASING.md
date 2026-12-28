@@ -54,10 +54,19 @@ the installed boards lose their settings.
       portal; a reset in the middle keeps the network it had;
 - [ ] the portal, opened from `/config`: `/update`, `/u`, `/erase`, `/restart` and `/close` answer 403;
 - [ ] saving on the cloud page: accepted, and rejected with the field marked;
-- [ ] the update from the previous version (step 5), then again with `GET /state` requested without a pause: one restart
-      only, the update's own;
+- [ ] the update from the previous version (step 5), then again with the page open and `GET /state` requested without a pause:
+      one restart only, the update's own;
+- [ ] in that same run, a build with `-D UMM_INFO -D UMM_STATS_FULL`: the lowest free heap of the `cloud` command at 5,000 B or more.
+      It varies by 2 KB from one run to the next: three runs of each version, in turns, and compare the lowest;
+- [ ] the lowest free stack of the `cloud` command at 1 KB or more;
+- [ ] the update back to the previous version;
+- [ ] 15 minutes without the network, then back: the *History* has one sample a minute, with none missing;
 - [ ] with a sensor connected: `sensor_errors` in `GET /state` stays at 0 for some minutes;
 - [ ] with the relays connected: each one turns on and off at its temperatures, and never both at once.
+
+Before flashing a bench board, check that it is the right one: `esptool --port PORT read_mac`. The port numbers change, and
+the community installation erases the whole board. The ThingFace cloud takes 60 connections an hour from each board: in a test
+with many restarts, leave a minute between them.
 
 ## 4. Publish
 
@@ -70,7 +79,10 @@ devui firmware flash-pack --release N --part app:0x0 --project-key pk_... --key-
 - With a new version of the contract, `devui contract push` comes before all of them.
 - The first line only when `web/` changed. The page has to work with the versions still installed; when it cannot, publish
   it with `--min-firmware` ([CLOUD.md](CLOUD.md#publishing-the-interface)).
-- The second creates release `N`. It installs nothing.
+- The second creates release `N`. It installs nothing. Its notes are public and cannot be changed here: link to `main`, never to a branch
+  that will be deleted.
+- `key refused (401)`: the publishing key expired, or it was revoked. Changing the password or recovering the account revokes
+  all of them; create another in the console.
 - The third lets a browser flash it over the cable. The community installation needs it.
 
 ## 5. Roll out
@@ -86,6 +98,8 @@ devui firmware rollout --release N --product --project-key pk_... --key-file KEY
 - The board must end as `applied`. It takes about 80 s; with a relay on, the restart waits for it to turn off, for up to
   2 hours.
 - The rollout to the product, once completed, makes the release the **current** one: a board that connects later gets it.
+- **To go back**, roll out the previous release the same way, to the board or to the product, and change the install release. Do not go
+  back to 0.6.0 or earlier: they can reset when `GET /state` is requested right after connecting.
 - Without `--no-phases`, the rollout goes in phases. Use the phases when there are other people's boards.
 
 ## 6. The community project
@@ -94,7 +108,8 @@ In the product's *Community* tab of the console, which asks for the second facto
 
 - **Install release:** it is chosen by hand. A new release does not become it by itself, so new installations keep the
   old one until you change it.
-- **Public card:** in English and Portuguese. Review *How to set up the Wi-Fi* when that changes.
+- **Public card:** in English and Portuguese. Review *How to set up the Wi-Fi* when that changes, and the description when
+  what the board keeps in the cloud changes.
 - **Test it as a visitor would:** open the page of the project, install over the cable on a bench board (it erases the
   whole board), give it the Wi-Fi in the browser and pair it.
 

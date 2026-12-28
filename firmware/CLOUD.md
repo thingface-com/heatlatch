@@ -42,8 +42,7 @@ and the button stay as they are. Without the `heatlatch-cloud` env, none of this
 | board → cloud | every 5 min, with the cloud online | one record in the product's `temperature` table (`dbInsert`, `device` scope) |
 | page → cloud | on opening and every 5 min | the last hour of the `temperature` table (`dev.db`), for the chart |
 
-A
-request from before a disconnection, or older than 10 s, gets no reply (the page has already reported a `TIMEOUT`). A
+A request from before a disconnection, or older than 10 s, gets no reply (the page has already reported a `TIMEOUT`). A
 read-only account sees the settings disabled, with a note, and does not get the Save button.
 
 On the settings page, a rejection marks the field it is about and moves the focus to it; `invalid`, an unknown code or
@@ -71,10 +70,13 @@ of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two 
   ```
 - **The state the cloud keeps is the last whole one**, up to a minute old: a board that loses its power right after a change may show, on
   a reloaded page, the values from before it (with their time).
-- **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days. The people of the
-  owner's account and the guests invited as administrators see it; the other guests do not. The samples go in packets of up to 5 minutes, or right away with the page open.
-  512 B of RAM hold 112 samples not yet confirmed: 1 h 52 min without the cloud; past that, the oldest are lost. A power cut
-  loses the ones in memory. They go on being made with the Wi-Fi portal open. The product needs the history turned on; ThingFace's own *History* screen draws it.
+- **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days.
+  ThingFace's own *History* screen draws it; the product needs the history turned on.
+  - **Who sees it:** the people of the owner's account and the guests invited as administrators. The other guests do not.
+  - **On the way:** in packets of up to 5 minutes, or right away with the page open.
+  - **Without the cloud:** 512 B of RAM hold 112 samples not yet confirmed, 1 h 52 min; past that, the oldest are lost. A power
+    cut loses the ones in memory. The firmware hands the state to the SDK at every loop, with the Wi-Fi portal open too: that is what
+    keeps the samples coming while the SDK is stopped.
 - The chart of the page still comes from the `temperature` table, below.
 - Webhooks and the event stream do not count as a tab open: with the page closed, the board sends no state.
 
@@ -185,14 +187,11 @@ python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
   | `custom_thingface_endpoint`, `custom_thingface_roots` | `THINGFACE_ENDPOINT`, `THINGFACE_ROOTS` | a test endpoint and its root certificates (PEM); they go together |
   | `custom_cloud_flags` | — | extra compiler flags for this machine only |
 
-<<<<<<< HEAD
-- **ThingFace SDK 1.32.0** is the version this firmware is built with, the first with the binary contract. `DEVUI_CONN_TXQ` is 512 B here (the contract asks for 166 B and the record of the table takes under 300 B) and `DEVUI_CONN_TXBUF`
-  768 B: it holds the signed HELLO transcript, which takes at most 444 B in
-=======
 - **ThingFace SDK 1.32.2** is the version this firmware is built with. 1.32.0 is the first with the binary contract; 1.32.1 applies the
-  owner's time zone outside the sketch's `yield()`, where it could run out of stack; 1.32.2 keeps the time zone and the language in flash. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
-  second holds the signed HELLO transcript, which takes at most 444 B in
->>>>>>> correcao/pilha-state
+  owner's time zone outside the sketch's `yield()`, where it could run out of stack; 1.32.2 keeps the time zone and the language
+  in flash.
+- **The SDK's buffers:** `DEVUI_CONN_TXQ` is 512 B, for messages of up to 502 B (the contract asks for 166 B, and the record of the
+  `temperature` table takes under 300 B). `DEVUI_CONN_TXBUF` is 768 B: it also holds the signed HELLO transcript, at most 444 B in
   this firmware (521 B with the interface embedded).
 - **Keep the same project key on a paired board.** The SDK remembers the project key in the board's flash (the first
   boot with this SDK only stores it). A firmware flashed later with another key, or with none, makes the board leave its
@@ -308,6 +307,11 @@ With **SDK 1.13.0 or earlier**, not measured again since:
 
 Notes for whoever changes the code:
 
+- **The stack is 4 KB, and the SDK runs on top of yours.** While a local page is being sent, the core's `yield()` runs the SDK over
+  whatever the handler has on the stack. `GET /state` kept 992 B there and the board reset (fixed in 0.6.1). Keep large texts out
+  of the stack in anything that sends or waits; `-fstack-usage` lists each function, and the `cloud` serial command shows
+  the lowest free stack since the boot.
+- `WiFi.disconnect()` erases the saved network from flash. To only drop the connection, `wifi_station_disconnect()`.
 - On the local pages, every large text from flash must go out in pieces: with the cloud online there is no free block
   large enough for a whole page, and a growing `String` fails silently and drops part of it.
 - With the portal open, **every access to the board's IP** (port 80, which belongs to WiFiManager) renews the portal's
