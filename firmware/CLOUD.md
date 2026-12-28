@@ -26,7 +26,7 @@ and the button stay as they are. Without the `heatlatch-cloud` env, none of this
   events) and the loop handles them. A message that is not a request is counted and dropped in the callback, without
   taking a request's slot. The `cloud` serial command shows the state, the heap and the **longest interval between two
   `loop()`** since the last query (what the relays waited), plus the longest step of the cloud code itself.
-- **The state** goes by a binary contract ([`contract/heatlatch.v1.json`](contract/heatlatch.v1.json)): the firmware fills a struct at every
+- **The state** goes by a binary contract (the newest version in [`contract/`](contract)): the firmware fills a struct at every
   loop (`heatlatch_state_fill`, `main.cpp`) and the SDK sends only what changed. See "The contract".
 - **Writing:** the cloud never writes the configuration directly. A request goes through `heatlatch_apply_settings`
   (`main.cpp`): `config_from_json` → `config_from_fields` (`src/settings.h`, the same function as `POST /settings`) →
@@ -51,13 +51,13 @@ no answer goes in the bar next to Save. The page does not check the rules by its
 
 ## The contract
 
-`contract/heatlatch.v1.json` says which values the board sends, their types and their pace. A whole state takes at most 141 B
+The newest file in `contract/` says which values the board sends, their types and their pace. A whole state takes at most 141 B
 of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two files are made from it:
 `src/heatlatch_contract.h`, the struct the firmware fills, and `web/heatlatch_contract.js`, what the page reads it with.
 
 - **The names are the ones of `GET /state`**, so the page handles both formats with the same code: the boards on 0.5.0 or
   earlier still send the JSON.
-- **To change a field**, copy the file to `heatlatch.v2.json` with `"version": 2`, keep the old one and generate again with
+- **To change a field**, copy the newest file with the next `version` in its name and inside it, keep the old ones and generate again with
   all of them. A registered version never changes, and a page without the version of a board cannot read it. The build
   stops if the generated files are not the ones the contracts give.
 
@@ -67,11 +67,15 @@ of values, against about 450 B of the JSON it replaced (0.5.0 and earlier). Two 
 - **Register the version** in the product before a firmware with it reaches the boards:
 
   ```sh
-  python -B <sdk>/tools/devui.py contract push contract/heatlatch.v1.json --project-key <pk_...> --key-file <path to your publishing key>
+  python -B <sdk>/tools/devui.py contract push contract/heatlatch.v2.json --project-key <pk_...> --key-file <path to your publishing key>
   ```
 - **The state the cloud keeps is the last whole one**, up to a minute old: a board that loses its power right after a change may show, on
   a reloaded page, the values from before it (with their time).
-- The contract has no history: the chart comes from the `temperature` table, below.
+- **The history** (version 2, 0.7.0): `temperature`, `cool.relay` and `heat.relay`, one sample a minute, kept for 30 days in the account
+  of the board's owner, never shown to a guest. The samples go in packets of up to 5 minutes, or right away with the page open.
+  512 B of RAM hold 112 samples not yet confirmed: 1 h 52 min without the cloud; past that, the oldest are lost. A power cut
+  loses the ones in memory. The product needs the history turned on; ThingFace's own *History* screen draws it.
+- The chart of the page still comes from the `temperature` table, below.
 - Webhooks and the event stream do not count as a tab open: with the page closed, the board sends no state.
 
 ## The `temperature` table
@@ -181,8 +185,8 @@ python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
   | `custom_thingface_endpoint`, `custom_thingface_roots` | `THINGFACE_ENDPOINT`, `THINGFACE_ROOTS` | a test endpoint and its root certificates (PEM); they go together |
   | `custom_cloud_flags` | — | extra compiler flags for this machine only |
 
-- **ThingFace SDK 1.32.0** is the version this firmware is built with, the first with the binary contract. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
-  second holds the signed HELLO transcript, which takes at most 444 B in
+- **ThingFace SDK 1.32.0** is the version this firmware is built with, the first with the binary contract. `DEVUI_CONN_TXQ` is 512 B here (the contract asks for 166 B and the record of the table takes under 300 B) and `DEVUI_CONN_TXBUF`
+  768 B: it holds the signed HELLO transcript, which takes at most 444 B in
   this firmware (521 B with the interface embedded).
 - **Keep the same project key on a paired board.** The SDK remembers the project key in the board's flash (the first
   boot with this SDK only stores it). A firmware flashed later with another key, or with none, makes the board leave its

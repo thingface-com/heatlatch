@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- **History in the cloud** (version 2 of the contract): the temperature and the two relays, one sample a minute, kept for 30 days.
+  The board sends them in packets of up to 5 minutes and holds almost 2 hours of them while it has no cloud. They show up where the
+  product has the history turned on; without it, everything works as in 0.6.0.
+- The `cloud` serial command shows the state of the history: samples waiting, lost and refused.
+
 ## 0.6.0
 
 - **The state goes to the cloud in binary, by a contract** (`firmware/contract/heatlatch.v1.json`): only what changed, at most

@@ -1,6 +1,6 @@
 // HeatLatch on the ThingFace cloud (CLOUD.md). The page (web/index.html, published to the product
 // with `devui publish`; with custom_heatlatch_ui = firmware, embedded as devui_bundle.h) shows the
-// dashboard and the settings; from here go the state (the contract of contract/heatlatch.v1.json) and
+// dashboard and the settings; from here go the state (the contract of contract/, its newest version) and
 // the replies to the settings requests.
 //
 // Rules:
@@ -323,9 +323,11 @@ static void begin(uint32_t now) {
 #ifdef THINGFACE_PROJECT_KEY
     cfg.project_key = THINGFACE_PROJECT_KEY;
 #endif
-    state_publish();  // before begin: the first connection already announces the contract
     devui_err_t r = DevUI.begin(cfg);  // first boot: creates the key and prints the pairing code on the serial console
     active = r == ESP_OK;
+    // Before the first connection, which then announces the contract; after begin, which knows the owner: a sample of
+    // the history made without one is refused by the cloud.
+    if (active) state_publish();
     Serial.printf_P(PSTR("cloud: DevUI.begin: %s (error %d), device_id %s, heap %u -> %u\n"),
                     active ? "ok" : "refused", (int)r, DevUI.deviceId() ? DevUI.deviceId() : "-", heap,
                     ESP.getFreeHeap());
@@ -415,6 +417,13 @@ void cloud_print() {
     Serial.printf_P(PSTR("  records in the temperature table: %lu written, %lu refused; the next one in %lu s\n"),
                     (unsigned long)records_ok, (unsigned long)records_failed,
                     record_done ? (unsigned long)((RECORD_PERIOD_MS - (millis() - record_at)) / 1000) : 0UL);
+    static const char* const HISTORY[] = {"offline", "waiting for the cloud", "on"};  // DEVUI_HISTORY_*
+    devui_history_status_t h = {};
+    if (DevUI.historyStatus(&h) == ESP_OK) {
+        Serial.printf_P(PSTR("  history: %s, samples waiting %lu (not sent %lu), lost %lu, refused %lu\n"),
+                        (unsigned)h.state < 3 ? HISTORY[h.state] : "?", (unsigned long)(h.next - h.first),
+                        (unsigned long)(h.next - h.unsent), (unsigned long)h.dropped, (unsigned long)h.refused);
+    }
 #ifdef UMM_STATS_FULL
     // measurement build only (-D UMM_STATS_FULL): the lowest free heap since the last "cloud"
     Serial.printf_P(PSTR("  lowest free heap %u\n"), (unsigned)umm_free_heap_size_min());

@@ -300,7 +300,7 @@ static void side_fill(Side& o, uint8_t i) {
     o.wait_s = (uint16_t)relay_wait_s(i);
 }
 
-// The same state as GET /state, in the struct of the contract (contract/heatlatch.v1.json).
+// The same state as GET /state, in the struct of the contract (contract/, its newest version).
 void heatlatch_state_fill(HeatlatchState& o) {
     static_assert(HEATLATCH_COOL_STATE_ON == HEATLATCH_HEAT_STATE_ON &&
                       HEATLATCH_COOL_STATE_WAITING == HEATLATCH_HEAT_STATE_WAITING &&
