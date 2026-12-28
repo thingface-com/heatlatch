@@ -6,6 +6,7 @@
   the cloud, right after connecting, ran out of stack. The relays turned off for the few seconds of the restart. Earlier versions with the
   cloud have the same flaw.
 - The `cloud` serial command shows the lowest free stack since the boot.
+- Built with the ThingFace SDK 1.32.1, which fixes its side of the same flaw.
 
 ## 0.6.0
 
