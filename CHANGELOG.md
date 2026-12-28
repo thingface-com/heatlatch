@@ -7,7 +7,7 @@
   working with it.
 - `GET /state`, the settings requests and the `temperature` table are unchanged.
 - With the page closed, the board sends no state, as before.
-- Built with the ThingFace SDK at `b113af9` (1.32.0, when released).
+- Built with the ThingFace SDK 1.32.0.
 
 ## 0.5.0
 

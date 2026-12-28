@@ -145,12 +145,11 @@ The page has no product name and no online/offline badge: ThingFace's own bar sh
 
 ## Build
 
-You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), at the commit `b113af9` until version 1.32.0 is released, and, to bind the board to
+You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), version 1.32.0, and, to bind the board to
 a product, the product's keys from the ThingFace portal.
 
 ```sh
-git clone https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
-git -C thingface-sdk checkout b113af9
+git clone --branch v1.32.0 https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
 cp platformio_local.ini.example platformio_local.ini     # then set the SDK path and your product's keys
 python -m platformio run -e heatlatch-cloud
 ```
@@ -180,8 +179,7 @@ python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
   | `custom_thingface_endpoint`, `custom_thingface_roots` | `THINGFACE_ENDPOINT`, `THINGFACE_ROOTS` | a test endpoint and its root certificates (PEM); they go together |
   | `custom_cloud_flags` | — | extra compiler flags for this machine only |
 
-- **The SDK at `b113af9`** is what this firmware is built with: the first with the contract that also survives a reconnection
-  with little memory. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
+- **ThingFace SDK 1.32.0** is the version this firmware is built with, the first with the binary contract. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
   second holds the signed HELLO transcript, which takes at most 444 B in
   this firmware (521 B with the interface embedded).
 - **Keep the same project key on a paired board.** The SDK remembers the project key in the board's flash (the first
@@ -221,7 +219,7 @@ python -B <sdk>/tools/devui.py publish web --project-key <pk_...> --key-file <pa
 
 The page and the firmware have to speak the same protocol. When a new page needs a new firmware, publish it with
 `--min-firmware <X.Y.Z>`: the boards on an older firmware keep the page they had and get the new one as they update.
-(The option is not in the SDK 1.30.0.)
+(The option came after the SDK 1.30.0.)
 
 ## Updates over the cloud (OTA)
 
