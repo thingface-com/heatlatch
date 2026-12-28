@@ -151,11 +151,11 @@ The page has no product name and no online/offline badge: ThingFace's own bar sh
 
 ## Build
 
-You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), version 1.32.1, and, to bind the board to
+You need the [ThingFace SDK](https://github.com/thingface-com/thingface-sdk), version 1.32.2, and, to bind the board to
 a product, the product's keys from the ThingFace portal.
 
 ```sh
-git clone --branch v1.32.1 https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
+git clone --branch v1.32.2 https://github.com/thingface-com/thingface-sdk.git     # anywhere on your machine
 cp platformio_local.ini.example platformio_local.ini     # then set the SDK path and your product's keys
 python -m platformio run -e heatlatch-cloud
 ```
@@ -189,8 +189,8 @@ python -m platformio run -e heatlatch-cloud -t upload --upload-port <port>
 - **ThingFace SDK 1.32.0** is the version this firmware is built with, the first with the binary contract. `DEVUI_CONN_TXQ` is 512 B here (the contract asks for 166 B and the record of the table takes under 300 B) and `DEVUI_CONN_TXBUF`
   768 B: it holds the signed HELLO transcript, which takes at most 444 B in
 =======
-- **ThingFace SDK 1.32.1** is the version this firmware is built with. 1.32.0 is the first with the binary contract; 1.32.1 also
-  applies the owner's time zone outside the sketch's `yield()`, where it could run out of stack. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
+- **ThingFace SDK 1.32.2** is the version this firmware is built with. 1.32.0 is the first with the binary contract; 1.32.1 applies the
+  owner's time zone outside the sketch's `yield()`, where it could run out of stack; 1.32.2 keeps the time zone and the language in flash. `DEVUI_CONN_TXQ` and `DEVUI_CONN_TXBUF` are 768 B here: the contract asks for 166 B of the first, and the
   second holds the signed HELLO transcript, which takes at most 444 B in
 >>>>>>> correcao/pilha-state
   this firmware (521 B with the interface embedded).

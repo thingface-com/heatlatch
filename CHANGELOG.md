@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Built with the ThingFace SDK 1.32.2: the owner's time zone and language stay in the board's flash. Up to 0.7.0 they came again from the
+  cloud at every start. The control of the temperature does not depend on them.
+
 ## 0.7.0
 
 - **History in the cloud** (version 2 of the contract): the temperature and the two relays, one sample a minute, kept for 30 days.
