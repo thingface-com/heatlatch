@@ -294,7 +294,8 @@ bool cloud_downloading() {
 }
 
 // The state, by the contract: the SDK copies the values and sends by itself, only with a tab open, the whole state to
-// the tab that opens and then what changed. Called at every loop: the pace is the contract's.
+// the tab that opens and then what changed. Called at every loop: the pace is the contract's. With the SDK stopped too (the
+// Wi-Fi portal, no network yet): nothing goes out, but the samples of the history go on being made and wait in memory.
 static void state_publish() {
     HeatlatchState s = {};
     heatlatch_state_fill(s);
@@ -325,9 +326,6 @@ static void begin(uint32_t now) {
 #endif
     devui_err_t r = DevUI.begin(cfg);  // first boot: creates the key and prints the pairing code on the serial console
     active = r == ESP_OK;
-    // Before the first connection, which then announces the contract; after begin, which knows the owner: a sample of
-    // the history made without one is refused by the cloud.
-    if (active) state_publish();
     Serial.printf_P(PSTR("cloud: DevUI.begin: %s (error %d), device_id %s, heap %u -> %u\n"),
                     active ? "ok" : "refused", (int)r, DevUI.deviceId() ? DevUI.deviceId() : "-", heap,
                     ESP.getFreeHeap());
@@ -363,6 +361,7 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open) {
         Serial.println(F("ota: restarting into the new release"));
         if (DevUIOta.restartNow() != ESP_OK) ota_restart_due = false;
     }
+    state_publish();
     if (portal_open) {
         cloud_pause("wifi portal");
         return;
@@ -389,7 +388,6 @@ void cloud_update(uint32_t now, bool wifi_connected, bool portal_open) {
 #ifndef RECORD_DISABLED  // only to measure on the bench without the database
     if (DevUI.status() == DEVUI_STATUS_ONLINE) record_maybe(now);
 #endif
-    state_publish();
     uint32_t us = micros() - t0;
     if (us > step_longest_us) step_longest_us = us;
 }
