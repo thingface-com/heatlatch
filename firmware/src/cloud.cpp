@@ -410,8 +410,10 @@ void cloud_print() {
                     ota_restart_due ? ", restart waiting for the relays" : "");
     // since the last "cloud": the longest interval between two loop() (what the relays waited) and
     // the longest cloud step
-    Serial.printf_P(PSTR("  longest loop interval %lu ms, longest cloud step %lu us\n"),
-                    (unsigned long)loop_longest_ms, (unsigned long)step_longest_us);
+    // and, since the boot, the least of the 4 KB of stack that was ever left
+    Serial.printf_P(PSTR("  longest loop interval %lu ms, longest cloud step %lu us, lowest free stack %lu\n"),
+                    (unsigned long)loop_longest_ms, (unsigned long)step_longest_us,
+                    (unsigned long)ESP.getFreeContStack());
     Serial.printf_P(PSTR("  records in the temperature table: %lu written, %lu refused; the next one in %lu s\n"),
                     (unsigned long)records_ok, (unsigned long)records_failed,
                     record_done ? (unsigned long)((RECORD_PERIOD_MS - (millis() - record_at)) / 1000) : 0UL);

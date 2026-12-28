@@ -271,11 +271,19 @@ static int state_json(char* body, size_t cap) {
 }
 
 // GET /state
+// The text goes in the heap, never in the stack: while the server sends, the core's yield() runs the SDK on top of this
+// function, and with 700 B taken here the 4 KB of stack ran out when the owner's preferences arrived (the board reset).
 static void http_state() {
-    char body[700];
-    state_json(body, sizeof(body));
+    const size_t cap = state_json(nullptr, 0) + 8;  // a digit more in the second pass still fits
+    char* body = (char*)malloc(cap);
+    if (body == nullptr) {
+        server.send(503, "text/plain; charset=utf-8", "no memory now: try again\n");
+        return;
+    }
+    state_json(body, cap);
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", body);
+    free(body);
 }
 
 #ifdef HEATLATCH_CLOUD
