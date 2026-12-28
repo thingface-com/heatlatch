@@ -7,6 +7,13 @@
   product has the history turned on; without it, everything works as in 0.6.0.
 - The `cloud` serial command shows the state of the history: samples waiting, lost and refused.
 
+## 0.6.1
+
+- **`GET /state` no longer resets the board.** A request answered at the very moment the board got the owner's preferences from
+  the cloud, right after connecting, ran out of stack. The relays turned off for the few seconds of the restart. Earlier versions with the
+  cloud have the same flaw.
+- The `cloud` serial command shows the lowest free stack since the boot.
+
 ## 0.6.0
 
 - **The state goes to the cloud in binary, by a contract** (`firmware/contract/heatlatch.v1.json`): only what changed, at most
