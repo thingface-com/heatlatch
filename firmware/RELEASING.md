@@ -100,6 +100,9 @@ devui firmware rollout --release N --product --project-key pk_... --key-file KEY
 - The rollout to the product, once completed, makes the release the **current** one: a board that connects later gets it.
 - **To go back**, roll out the previous release the same way, to the board or to the product, and change the install release. Do not go
   back to 0.6.0 or earlier: they can reset when `GET /state` is requested right after connecting.
+- **Before going back to 0.7.1 or earlier, look at the settings of the board.** Those versions apply the rules between cool and heat even
+  with one of them disabled. If heating turns off above where cooling turns off, or both are marked to turn on when the sensor fails, they
+  refuse the saved settings and start with the factory ones: **both controls disabled**. Fix the numbers and save first.
 - Without `--no-phases`, the rollout goes in phases. Use the phases when there are other people's boards.
 
 ## 6. The community project

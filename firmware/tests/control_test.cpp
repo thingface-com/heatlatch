@@ -90,6 +90,24 @@ int main() {
     c.cool.on_if_sensor_fails = c.heat.on_if_sensor_fails = true;
     check(config_validate(c) == Reject::both_on_fault, "both turning on when the sensor fails is rejected");
 
+    // the rules between the two apply only with both enabled; enabling the other one later brings them back
+    for (int off = 0; off < 3; off++) {
+        c = base;
+        c.heat = Control{true, 24.0f, 28.0f, false, 10};
+        (off == 0 ? c.cool : c.heat).enabled = false;
+        if (off == 2) c.cool.enabled = false;
+        check(config_validate(c) == Reject::none, "heat turning off above cool is valid with either one, or both, disabled");
+        c.cool.enabled = c.heat.enabled = true;
+        check(config_validate(c) == Reject::overlap, "enabling both with that pair is rejected");
+        c = base;
+        c.cool.on_if_sensor_fails = c.heat.on_if_sensor_fails = true;
+        (off == 0 ? c.cool : c.heat).enabled = false;
+        if (off == 2) c.cool.enabled = false;
+        check(config_validate(c) == Reject::none, "both marked for the sensor failure is valid with one disabled");
+        c.cool.enabled = c.heat.enabled = true;
+        check(config_validate(c) == Reject::both_on_fault, "enabling both with the two marked is rejected");
+    }
+
     // the button shifts the four together
     const Config up = config_shift(base, 0.5f);
     check(up.cool.on_at == 28.5f && up.cool.off_at == 27.5f && up.heat.on_at == 24.5f && up.heat.off_at == 25.5f,

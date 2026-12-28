@@ -17,7 +17,7 @@ export default function (device) {
     if (!meta.request) return undefined;
     // the test's own requests, through the page's connection to the board: a scene
     if (+m.h_on === 10) { st.temperature = null; st.sensor = 'fault'; } else { st.temperature = 26.44; st.sensor = 'ok'; }
-    if (+m.h_off > +m.c_off) return { r: 'overlap' };
+    if (m.c_enabled && m.h_enabled && +m.h_off > +m.c_off) return { r: 'overlap' };
     for (const [k, p] of [['cool', 'c'], ['heat', 'h']]) {
       Object.assign(st[k], { enabled: m[p + '_enabled'], on_at: +m[p + '_on'], off_at: +m[p + '_off'], min_off_s: +m[p + '_min_off'], on_if_sensor_fails: m[p + '_fail'] });
     }

@@ -126,6 +126,9 @@ int main() {
     check(cloud("{\"c_enabled\":true,\"c_on\":\"28\",\"c_off\":\"27\",\"c_min_off\":\"60\","
                 "\"h_enabled\":true,\"h_on\":\"26\",\"h_off\":\"27.5\",\"h_min_off\":\"10\"}") == "overlap",
           "heat turning off above cool: overlap, as in the POST");
+    check(cloud("{\"c_enabled\":true,\"c_on\":\"25\",\"c_off\":\"24\",\"c_min_off\":\"60\","
+                "\"h_enabled\":false,\"h_on\":\"24\",\"h_off\":\"25\",\"h_min_off\":\"10\"}") == "ok",
+          "the same with heat disabled: it saves");
     check(cloud("{\"c_enabled\":true,\"c_on\":\"28\",\"c_off\":\"27\",\"c_min_off\":\"60\",\"c_fail\":true,"
                 "\"h_enabled\":true,\"h_on\":\"24\",\"h_off\":\"25\",\"h_min_off\":\"10\",\"h_fail\":true}") ==
               "both_on_fault",

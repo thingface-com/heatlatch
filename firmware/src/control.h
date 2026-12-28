@@ -80,7 +80,9 @@ enum class Reject {
     both_on_fault,  // both turning on when the sensor fails would fight
 };
 
-// Checked whether the controls are enabled or not, so that enabling one later cannot create a bad pair.
+// Each control's own values are checked whether it is enabled or not. The rules between the two apply only
+// with both enabled: a disabled control keeps its relay off, so there is nothing to fight. Enabling it later
+// goes through here again, and a bad pair is rejected then.
 // With heating turning off no higher than where cooling turns off, the two are never on together:
 // by the time heating turns on (below its off_at), cooling has already turned off (it reached its
 // own off_at on the way down).
@@ -90,6 +92,7 @@ inline Reject config_validate(const Config& c) {
     if (!band_valid(control_band(c.heat))) return Reject::heat_range;
     if (!(c.heat.on_at < c.heat.off_at)) return Reject::heat_order;
     if (c.cool.min_off_s > MIN_OFF_MAX_S || c.heat.min_off_s > MIN_OFF_MAX_S) return Reject::min_off;
+    if (!c.cool.enabled || !c.heat.enabled) return Reject::none;
     if (c.heat.off_at > c.cool.off_at) return Reject::overlap;
     if (c.cool.on_if_sensor_fails && c.heat.on_if_sensor_fails) return Reject::both_on_fault;
     return Reject::none;

@@ -32,15 +32,15 @@ Each relay has its own control, configured separately:
 | **enabled** | when disabled, the relay stays off | same |
 | **turns on at / turns off at** (°C) | on at `>= on`, off at `<= off`; needs **on > off** | on at `<= on`, off at `>= off`; needs **on < off** |
 | **minimum off time** (s) | time off before it may turn on again (protects a compressor or a motor), 0 to 3600 | same |
-| **turn on if the sensor fails** | with no sensor reading, turn on (ticked) or off | same; both ticked is rejected |
+| **turn on if the sensor fails** | with no sensor reading, turn on (ticked) or off | same; both ticked is rejected when both are enabled |
 | factory default | **disabled**, on at 28.0, off at 27.0, 60 s | **disabled**, on at 24.0, off at 25.0, 10 s |
 
 - Between the two temperatures the relay stays as it is (hysteresis). Each pair: from -50 to 120 °C, 0.2 to 10 °C apart.
   (The DS18B20 is accurate to ±0.5 °C from -10 to 85 °C, and less accurate outside that.)
 - **The two are never on together:** heating must turn off no higher than the temperature where cooling turns off
   (`heat.off_at <= cool.off_at`); a configuration that breaks this is rejected, and in the code a relay that is on
-  also locks the other one out. The rule holds even with one of them disabled, so that enabling it later cannot create
-  a conflict.
+  also locks the other one out. The rule applies only with both enabled; enabling the second one checks it again, so a
+  conflict cannot come in that way.
 - **Turning off is immediate; turning on again respects the minimum off time**, counted from that relay's last
   turn-off and also from boot (after a short power cut, the compressor does not restart right away).
 - **Sensor missing** (-127) or the power-on reading (exactly 85.0, when the last reading was not within 2 °C of it) three
@@ -121,7 +121,7 @@ Keep it on a network you trust.
 | Route | Response |
 |---|---|
 | `GET /` | the **dashboard**: the temperature with a sentence about what is happening ("Cooling down to 25.0 °C", "Waiting to cool"), the settings icon in the corner, and the ruler, with one lane per ENABLED control (its band and its two temperatures) and the current temperature marked across them; the relays (state, temperatures and, when there is something to explain, a note such as "Turns on in 95 s"); and the board (Wi-Fi, uptime, the IP, the last reset and free memory). With both controls disabled, a button to the settings takes the place of the relays; with the sensor failed, a warning comes first. Reloads every 5 s |
-| `GET /config` | the **settings** page: the fields of both controls, with the same validation as the serial console, with a switch for each on/off choice, and the **Change Wi-Fi network** button. It does not reload by itself, so as not to wipe what is being typed. A successful save goes back to the dashboard; a rejection stays here, with the reason at the top and the saved values back in the fields |
+| `GET /config` | the **settings** page: the fields of both controls, with the same validation as the serial console, with a switch for each on/off choice (a disabled control shows only its own switch), and the **Change Wi-Fi network** button. It does not reload by itself, so as not to wipe what is being typed. A successful save goes back to the dashboard; a rejection stays here, with the reason at the top and the saved values back in the fields |
 | `POST /settings` | both controls at once: `c_enabled`, `c_on`, `c_off`, `c_min_off`, `c_fail` (cool) and `h_*` (heat); an unticked checkbox is not sent; a decimal comma is accepted. Redirects to `/` when saved, or to `/config?r=<code>` with the reason |
 | `POST /portal` | opens the Wi-Fi portal for 3 min. With the board on the network, the portal shows up **at the same address** (reload the page in a few seconds) and also on the `heatlatch` network |
 | `GET /state` | the state as JSON (below) |

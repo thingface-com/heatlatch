@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A disabled control no longer blocks saving the other one.** The rules between cool and heat (heating turns off no higher than where
+  cooling turns off; only one of them turns on if the sensor fails) now apply only with both enabled. Enabling the second one checks them again.
+- The settings page served by the board hides the fields of a disabled control, as the one from the cloud already did.
+- Going back to 0.7.1 or earlier with a pair that only this version accepts puts the settings back to the factory ones, with both disabled.
+
 ## 0.7.1
 
 - Built with the ThingFace SDK 1.32.2: the owner's time zone and language stay in the board's flash. Up to 0.7.0 they came again from the
