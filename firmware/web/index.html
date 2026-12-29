@@ -260,7 +260,7 @@ const TEXT = {
     heatOnAt: 'Heat turns on at', heatOffAt: 'Heat turns off at', bothOffAt: 'Both turn off at',
     signal: (d) => `signal ${d} dBm`, upFor: (t) => `up for ${t}`, upLabel: 'Up for', justNow: 'less than 1 min',
     localAddress: 'Local network address', lastReset: 'Last reset', freeMemory: 'Free memory',
-    whenWarm: 'turns on when warm', whenCold: 'turns on when cold', enabled: 'enabled',
+    whenWarm: 'turns on when warm', whenCold: 'turns on when cold', enabled: 'enabled', disabled: 'disabled',
     minOff: 'Minimum off time', seconds: 'seconds', onIfSensorFails: 'Turn on if the sensor fails',
     minOffHint: 'The minimum off time protects a compressor or a motor.',
     heatHint: 'It must turn off no higher than where cooling turns off, so the two are never on together.',
@@ -321,7 +321,7 @@ const TEXT = {
     heatOnAt: 'Aquecer liga', heatOffAt: 'Aquecer desliga', bothOffAt: 'Os dois desligam',
     signal: (d) => `sinal ${d} dBm`, upFor: (t) => `ligado há ${t}`, upLabel: 'Ligado há', justNow: 'menos de 1 min',
     localAddress: 'Endereço na rede local', lastReset: 'Último reinício', freeMemory: 'Memória livre',
-    whenWarm: 'liga com calor', whenCold: 'liga com frio', enabled: 'ativo',
+    whenWarm: 'liga com calor', whenCold: 'liga com frio', enabled: 'ativo', disabled: 'desativado',
     minOff: 'Espera mínima para religar', seconds: 'segundos', onIfSensorFails: 'Ligar se o sensor falhar',
     minOffHint: 'A espera protege compressor ou motor.',
     heatHint: 'Precisa desligar até onde o esfriar desliga, para os dois nunca ligarem juntos.',
@@ -517,7 +517,7 @@ $('relays').insertAdjacentHTML('beforeend', C.map((k, i) => `<div class="hl-rela
 const fields = (k, i) => {
   const p = P[k];
   const num = (n, key, step, min, max, unit) => `<div class="tf-field"><label class="tf-label" for="${p}_${n}" data-t="${key}"></label><div class="hl-unit"><input class="tf-input${unit === '°C' ? '' : ' hl-sec'}" type="number"${unit === '°C' ? '' : ' inputmode="numeric"'} id="${p}_${n}" name="${p}_${n}" step="${step}" min="${min}" max="${max}" autocomplete="off"><span aria-hidden="true"${unit === '°C' ? '>°C' : ` data-t="${unit}">`}</span></div></div>`;
-  return `<section class="tf-card"><div class="hl-ident"><span class="hl-ico">${icon(k, 'hl-' + k)}</span><div><h2 class="tf-heading" data-t="${k}"></h2><p class="tf-muted"><span data-t-relay="${i + 1}"></span> · <span data-t="${k === 'cool' ? 'whenWarm' : 'whenCold'}"></span></p></div><label for="${p}_enabled" data-t="enabled"></label><input class="tf-switch" type="checkbox" role="switch" id="${p}_enabled" name="${p}_enabled" data-t-aria="${k}Enabled"></div>`
+  return `<section class="tf-card"><div class="hl-ident"><span class="hl-ico">${icon(k, 'hl-' + k)}</span><div><h2 class="tf-heading" data-t="${k}"></h2><p class="tf-muted"><span data-t-relay="${i + 1}"></span> · <span data-t="${k === 'cool' ? 'whenWarm' : 'whenCold'}"></span></p></div><label for="${p}_enabled" id="${p}-word"></label><input class="tf-switch" type="checkbox" role="switch" id="${p}_enabled" name="${p}_enabled" data-t-aria="${k}Enabled"></div>`
     + `<div class="hl-set" id="${p}-set"><div class="hl-group"><div class="hl-two">${num('on', 'turnsOnAt', '0.1', -50, 120, '°C')}${num('off', 'turnsOffAt', '0.1', -50, 120, '°C')}</div><p class="tf-error" id="${p}-e-band" hidden></p>${k === 'heat' ? '<p class="tf-muted" id="h-hint" data-t="heatHint"></p>' : ''}</div>`
     + `<div class="hl-group">${num('min_off', 'minOff', '1', 0, 3600, 'seconds')}<p class="tf-error" id="${p}-e-wait" hidden></p>${k === 'cool' ? '<p class="tf-muted" data-t="minOffHint"></p>' : ''}</div>`
     + `<div class="hl-fail"><div><label for="${p}_fail" data-t="onIfSensorFails"></label><input class="tf-switch" type="checkbox" role="switch" id="${p}_fail" name="${p}_fail"></div><p class="tf-error" id="${p}-e-fail" hidden></p></div></div></section>`;
@@ -771,6 +771,7 @@ const settings = () => {
   const at = refusal ? refusal.field || '' : '', text = at ? L.reject[refusal.code] : '';
   for (const k of C) {
     const p = P[k];
+    put($(p + '-word'), f[p + '_enabled'].checked ? L.enabled : L.disabled);
     show($(p + '-set'), f[p + '_enabled'].checked || opened === p);
     for (const [id, names] of [['band', ['_on', '_off']], ['wait', ['_min_off']], ['fail', ['_fail']]]) {
       const el = $(`${p}-e-${id}`), here = names.includes(at.slice(1)) && at[0] === p;

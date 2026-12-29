@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.7.2
 
+- **The network received through the cable is saved with the right signal limit.** Since 0.5.0, sending the Wi-Fi over the cable could
+  save, together with the network, a signal limit that was never set. If it ended up above the real signal, the board stopped finding its own
+  network after a restart. Seen when the network was sent with the Wi-Fi portal already open.
+- A board already saved with a wrong limit fixes itself: 8 s without the network after starting, it tries again with no limit.
 - **A disabled control no longer blocks saving the other one.** The rules between cool and heat (heating turns off no higher than where
   cooling turns off; only one of them turns on if the sensor fails) now apply only with both enabled. Enabling the second one checks them again.
 - The settings page served by the board hides the fields of a disabled control, as the one from the cloud already did.
+- The word beside the switch of each control follows it, on both pages: *enabled* or *disabled*. It always said *enabled*.
 - Going back to 0.7.1 or earlier with a pair that only this version accepts puts the settings back to the factory ones, with both disabled.
 
 ## 0.7.1

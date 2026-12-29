@@ -52,6 +52,7 @@ the installed boards lose their settings.
 - [ ] `wifi`, `cloud` and `status` on the serial console: online, with free memory close to the previous version's;
 - [ ] Wi-Fi through the cable: the right password connects; a wrong one goes back to the network it had, without opening the
       portal; a reset in the middle keeps the network it had;
+- [ ] Wi-Fi through the cable **with the portal already open** (90 s without the network), then a reset: it connects again by itself;
 - [ ] the portal, opened from `/config`: `/update`, `/u`, `/erase`, `/restart` and `/close` answer 403;
 - [ ] saving on the cloud page: accepted, and rejected with the field marked;
 - [ ] the update from the previous version (step 5), then again with the page open and `GET /state` requested without a pause:

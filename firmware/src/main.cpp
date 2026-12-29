@@ -53,6 +53,7 @@ static const Config DEFAULT_CONFIG = {
 // --- Network: the DHCP hostname, the mDNS name (http://heatlatch.local) and the portal's network ---
 static const char* NETWORK_NAME = "heatlatch";
 static const uint16_t HTTP_PORT = 80;
+static const uint32_t WIFI_REPAIR_AFTER_MS = 8000;   // no network for 8 s: wifi_limit_repair(), once per boot
 static const uint32_t WIFI_PORTAL_AFTER_MS = 90000;  // no network for 90 s: open the portal
 static const uint16_t PORTAL_TIMEOUT_S = 180;        // it closes by itself (and the network is tried again)
 static const uint16_t WIFI_CONNECT_S = 20;           // how long to wait for the network picked in the portal
@@ -866,16 +867,19 @@ static void config_fields(Page& o, uint8_t i) {
     o.addf_P(TR("Relay %u", "Relé %u"), i + 1);
     o.add_P(PSTR(" · "));
     o.add_P(cold ? TR("turns on when warm", "liga com calor") : TR("turns on when cold", "liga com frio"));
-    o.addf_P(PSTR("</p></div><label class=\"tf-muted\" for=\"%c_enabled\">"), p);
-    o.add_P(TR("enabled", "ativo"));
-    o.addf_P(PSTR("</label><input class=\"tf-switch\" type=\"checkbox\" role=\"switch\" id=\"%c_enabled\" "
+    o.addf_P(PSTR("</p></div><input class=\"tf-switch\" type=\"checkbox\" role=\"switch\" id=\"%c_enabled\" "
                   "name=\"%c_enabled\" value=\"1\" aria-label=\""),
              p, p);
     o.add_P(control_title(cold));
     o.add_P(PSTR(" "));
     o.add_P(TR("enabled", "ativo"));
     o.add_P(c.enabled ? PSTR("\" checked>") : PSTR("\">"));
-    o.add_P(PSTR("</div><div class=\"hl-set\"><div class=\"hl-two\">"));
+    // both words go in the page; the CSS shows the one of the switch, which comes before the label only for that
+    o.addf_P(PSTR("<label class=\"tf-muted\" for=\"%c_enabled\"><span>"), p);
+    o.add_P(TR("enabled", "ativo"));
+    o.add_P(PSTR("</span><span>"));
+    o.add_P(TR("disabled", "desativado"));
+    o.add_P(PSTR("</span></label></div><div class=\"hl-set\"><div class=\"hl-two\">"));
     number_field(o, TR("Turns on at", "Liga em"), p, PSTR("on"), c.on_at, false);
     number_field(o, TR("Turns off at", "Desliga em"), p, PSTR("off"), c.off_at, false);
     o.add_P(PSTR("</div>"));
@@ -1082,6 +1086,26 @@ static void password_load() {
                   EEPROM.commit() ? "" : " (ERROR: not saved to flash; it is valid only until the next reset)");
 }
 
+// The SDK keeps with the network the weakest signal and the weakest security it accepts (`threshold`), but
+// wifi_station_get_config does not fill them in: a config read and written back as it came would carry whatever was on the
+// stack. With a limit above the real signal, the board no longer finds its own network. The values are the core's.
+static bool wifi_station_read(station_config& c) {
+    memset(&c, 0, sizeof(c));
+    if (!wifi_station_get_config(&c)) return false;
+    c.threshold.rssi = -127;
+    c.threshold.authmode = c.password[0] != 0 ? AUTH_WPA_PSK : AUTH_OPEN;
+    return true;
+}
+
+// Versions 0.5.0 to 0.7.1 could save the network of the cable with a wrong limit. It is put right in memory only, and only
+// when the board does not connect by itself: a healthy one starts as before.
+static void wifi_limit_repair() {
+    station_config saved;
+    if (!wifi_station_read(saved) || saved.ssid[0] == 0) return;
+    Serial.println("wifi: no network yet; trying again with no signal limit");
+    if (wifi_station_set_config_current(&saved)) WiFi.begin();
+}
+
 static void wifi_begin() {
     wm.setDebugOutput(false);
     wm.setHostname(NETWORK_NAME);
@@ -1154,6 +1178,11 @@ static void wifi_update(uint32_t now) {
         }
     }
 
+    static bool limit_repaired = false;
+    if (!wifi_connected && !portal_open && !limit_repaired && now - no_network_since >= WIFI_REPAIR_AFTER_MS) {
+        limit_repaired = true;
+        wifi_limit_repair();
+    }
     if (!wifi_connected && !portal_open && now - no_network_since >= WIFI_PORTAL_AFTER_MS) {
         portal_start("no network for 90 s");
     }
@@ -1449,7 +1478,7 @@ static void improv_packet() {
     Serial.printf("wifi: network received through the cable: %s\n", ok ? "connected" : "did not connect");
     if (ok) {
         station_config joined;
-        if (!wifi_station_get_config(&joined) || !wifi_station_set_config(&joined)) {
+        if (!wifi_station_read(joined) || !wifi_station_set_config(&joined)) {
             Serial.println("ERROR: the network was not saved to flash");
         }
         return;

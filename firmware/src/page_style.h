@@ -85,6 +85,8 @@ dd a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0}
 .hl-back{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:0 0 4px -4px;padding-right:8px;text-decoration:none}
 .hl-top{display:flex;align-items:center;gap:12px}
 .hl-top label{cursor:pointer}
+.hl-top .tf-switch{order:1}
+.hl-top .tf-switch:checked~label span+span,.hl-top .tf-switch:not(:checked)~label span:first-child{display:none}
 .hl-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .hl-set{display:grid;gap:8px}
 .tf-card:has(>.hl-top .tf-switch:not(:checked)):not(:has(:invalid))>:not(.hl-top){display:none}
