@@ -58,10 +58,13 @@ the installed boards lose their settings.
 - [ ] the update from the previous version (step 5), then again with the page open and `GET /state` requested without a pause:
       one restart only, the update's own;
 - [ ] in that same run, a build with `-D UMM_INFO -D UMM_STATS_FULL`: the lowest free heap of the `cloud` command at 5,000 B or more.
-      It varies by 2 KB from one run to the next: three runs of each version, in turns, and compare the lowest;
+      It varies by 2 KB from one run to the next: three runs of each version, in turns, and compare the lowest.
+      A run counts only if the update really happened (`uptime_s` starts over). 0.7.1 and 0.7.2 measured 4.6 and 4.5 KB: the next version has
+      to win that back;
 - [ ] the lowest free stack of the `cloud` command at 1 KB or more;
 - [ ] the update back to the previous version;
-- [ ] 15 minutes without the network, then back: the *History* has one sample a minute, with none missing;
+- [ ] 15 minutes without the network, then back: the *History* has one sample a minute, with none missing. Check on the serial console that it
+      stayed offline all that time: a cut made by a disconnect in the code is undone by the new try after 8 s;
 - [ ] with a sensor connected: `sensor_errors` in `GET /state` stays at 0 for some minutes;
 - [ ] with the relays connected: each one turns on and off at its temperatures, and never both at once.
 
@@ -96,6 +99,8 @@ devui firmware status --project-key pk_... --key-file KEY
 devui firmware rollout --release N --product --project-key pk_... --key-file KEY
 ```
 
+- One rollout at a time in each product: one left open, to a board that no longer exists for example, makes the next be refused
+  (`409 rollout_open`). `devui firmware status` shows it and `devui firmware complete` closes it.
 - The board must end as `applied`. It takes about 80 s; with a relay on, the restart waits for it to turn off, for up to
   2 hours.
 - The rollout to the product, once completed, makes the release the **current** one: a board that connects later gets it.

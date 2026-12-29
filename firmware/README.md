@@ -88,6 +88,9 @@ On release:
   saved network that stays unreachable for **90 s**, it opens the portal for **3 min** and then tries the network again
   (and so on). The portal can also be opened from the browser (`/config` → **Change Wi-Fi network**), with the
   `portal` serial command or by holding FLASH for 5 s.
+- Without the network for **8 s**, the board tries it once more with no signal limit, once per boot. Versions 0.5.0 to 0.7.1 could save, with the
+  network received through the cable, a limit above the real signal: such a board takes about 11 s to connect at every start. Sending
+  the network again saves the right one. A board without the problem connects as before.
 - **Through the cable, from the browser** (the `heatlatch-cloud` build): with the board on a USB-serial adapter, the
   ThingFace installer (or any page that speaks [Improv Serial](https://www.improv-wifi.com/serial/)) lists the networks,
   sends the chosen one and opens the pairing link. It shares the port with the serial console: a packet is told apart

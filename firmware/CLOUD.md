@@ -293,6 +293,17 @@ pause, the worst case known:
 
 Without the network for 18 min, 0.7.0 delivered every sample afterwards, one a minute: 21 of 21 since the boot.
 
+With **0.7.2** against 0.7.1, both with SDK 1.32.2, measured in the same way:
+
+| What | 0.7.2 | 0.7.1 |
+|---|---|---|
+| lowest free heap since the boot | 4.5, 4.5 and 5.5 KB | 4.6, 4.6 and 5.5 KB |
+| lowest free stack, of 4 KB | 1.4 KB | 1.4 KB |
+| Wi-Fi back after a reset | 0.6 s; 11.3 s with a wrong signal limit in flash | 0.6 s; never with a wrong limit |
+
+Both are under the 5,000 B that [RELEASING.md](RELEASING.md#3-on-a-bench-board) asks for, with no restart seen in the six updates: win some memory back before
+adding anything that uses more of it. Without the network for 18 min, 0.7.2 delivered 20 samples of 20.
+
 With **SDK 1.13.0 or earlier**, not measured again since:
 
 | What | Measured |
